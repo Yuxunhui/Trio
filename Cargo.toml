@@ -1,0 +1,16 @@
+[package]
+name = "trio"
+version = "0.5.3"
+edition = "2021"
+description = "A local macOS JSON editor, text comparator and clipboard history"
+publish = false
+
+[dependencies]
+rusqlite = "0.32.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "raw_value"] }
+similar = { version = "2.7", features = ["inline", "unicode"] }
+
+[profile.release]
+lto = "thin"
+strip = "none"

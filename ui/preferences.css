@@ -1,0 +1,254 @@
+/* Keep the rest of Trio's dialogs independent of the preferences panel. */
+#modal:has(#preferences) {
+  --p-bg:#f6f6f8;
+  --p-card:#fff;
+  --p-line:#23273315;
+  --p-ink:#202125;
+  --p-secondary:#696c74;
+  --p-accent:#0066d6;
+  --p-tint:#e6f1ff;
+  --p-error:#b12d25;
+  --p-key:#f1f2f4;
+  --p-hover:#0000000a;
+  --p-track:#c9cbd0;
+  color:var(--p-ink);
+  width:min(582px,calc(100vw - 28px));
+  height:min(486px,calc(100vh - 28px));
+  max-width:none;
+  max-height:none;
+  overflow:hidden;
+  padding:0;
+  border:1px solid var(--p-line);
+  border-radius:16px;
+  background:var(--p-bg);
+  box-shadow:0 1px 3px #12172214,0 8px 32px #1217221f;
+}
+#modal[open]:has(#preferences) {display:flex; flex-direction:column}
+#modal:has(#preferences)::backdrop {
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  background:#e6e7ecb5;
+}
+#modal:has(#preferences)>.bar {
+  height:44px;
+  padding:0 14px 0 22px;
+  border-bottom:1px solid var(--p-line);
+}
+#modal:has(#preferences) #dialogTitle {font-size:14px; font-weight:630}
+#modal:has(#preferences) #closeModal {
+  width:24px;
+  height:24px;
+  padding:0;
+  border-radius:50%;
+  color:var(--p-secondary);
+}
+#modal:has(#preferences) #closeModal:hover {color:var(--p-ink); background:var(--p-line)}
+#modal:has(#preferences) #panel {
+  padding:0;
+  overflow:auto;
+  min-height:0;
+  flex:1;
+  line-height:1.35;
+  font-size:13px;
+}
+#preferences {
+  min-height:100%;
+  padding:0 21px 13px;
+  display:flex;
+  flex-direction:column;
+}
+#preferences small {
+  display:block;
+  font-size:11.5px;
+  color:var(--p-secondary);
+  font-weight:400;
+  line-height:1.45;
+}
+#modal #preferences button {
+  color:var(--p-ink);
+  background:transparent;
+  font-size:12px;
+  border-radius:6px;
+  padding:0 9px;
+  height:25px;
+}
+#modal #preferences button:not([role=switch]):hover:enabled {background:var(--p-hover)}
+#modal #preferences button:disabled {cursor:default; opacity:.45}
+#modal #preferences button:focus-visible {outline:2px solid #338cfb; outline-offset:1px}
+#modal #preferences .prefLink {
+  position:absolute;
+  right:51px;
+  top:9px;
+  color:var(--p-accent);
+  gap:3px;
+  padding:0 7px;
+}
+#modal #preferences .prefLink .ico {width:14px; height:14px}
+#preferences .prefHeading, #preferences .prefRow, #preferences .prefBottom, #preferences .prefIntro {
+  display:flex;
+  align-items:center;
+  flex:none;
+}
+#preferences .prefHeading {
+  justify-content:space-between;
+  padding:14px 3px 7px;
+  gap:16px;
+}
+#preferences .prefHeading b {white-space:nowrap; font-weight:600}
+#preferences #prefNote {text-align:right}
+#preferences .prefError {color:var(--p-error)}
+#preferences .prefGroup {
+  background:var(--p-card);
+  border:1px solid var(--p-line);
+  border-radius:11px;
+  padding:0 12px;
+  flex:none;
+  box-shadow:0 1px 2px #20283904;
+}
+#preferences .prefRow {gap:6px}
+#preferences .prefRow+.prefRow {border-top:1px solid var(--p-line)}
+#preferences .prefKey {min-height:36px}
+#preferences .prefMark {
+  display:grid;
+  place-items:center;
+  width:21px;
+  height:21px;
+  flex:none;
+  border-radius:5.5px;
+  color:white;
+  margin-right:4px;
+  box-shadow:inset 0 0 0 1px #00000009;
+}
+#preferences .prefMark .ico {width:14px; height:14px; stroke-width:2}
+#preferences .prefMark0 {background:linear-gradient(145deg,#656470,#302e3a)}
+#preferences .prefMark1 {background:linear-gradient(145deg,#24b6d2,#1079d7)}
+#preferences .prefMark2 {background:linear-gradient(145deg,#aa8af7,#6141ca)}
+#preferences .prefMark3 {background:linear-gradient(145deg,#52baff,#2257eb)}
+#modal #preferences .prefCapture, #preferences kbd {
+  font:500 13px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  letter-spacing:.3px;
+  text-align:center;
+  min-width:112px;
+  color:var(--p-ink);
+  background:var(--p-key);
+  border:1px solid var(--p-line);
+  border-radius:6px;
+  height:24px;
+}
+#modal #preferences .prefCapture.prefUnbound {font-size:12px; font-weight:400; color:var(--p-secondary)}
+#modal #preferences .prefCapture:hover:enabled, #modal #preferences .prefCapture[aria-pressed=true] {
+  background:var(--p-tint);
+  color:var(--p-accent);
+  border-color:#3188fc70;
+}
+#modal #preferences .prefCapture[aria-pressed=true] {
+  font-size:12px;
+  outline:2px solid #409aff3d;
+  outline-offset:0;
+}
+#modal #preferences .prefMini {
+  height:23px;
+  width:23px;
+  color:var(--p-secondary);
+  padding:0;
+}
+#modal #preferences .prefMini:hover:enabled {color:var(--p-ink)}
+#preferences .prefMini .ico {height:14px; width:14px}
+#preferences .prefPrivacy {min-height:48px; gap:14px; padding:5px 0}
+#preferences .prefPrivacy small {margin-top:1px}
+#modal #preferences [role=switch] {
+  height:19px;
+  width:32px;
+  padding:2px;
+  border-radius:12px;
+  flex:none;
+  background:var(--p-track);
+  justify-content:flex-start;
+  transition:background-color .13s;
+}
+#modal #preferences [role=switch]::before {
+  content:"";
+  width:15px;
+  height:15px;
+  background:white;
+  border-radius:50%;
+  box-shadow:0 1px 2px #0003;
+  transition:transform .13s;
+}
+#modal #preferences [role=switch][aria-checked=true] {background:#1679f0}
+#modal #preferences [role=switch][aria-checked=true]::before {transform:translateX(13px)}
+#modal #preferences [role=switch]:hover:enabled {filter:brightness(.94)}
+#modal #preferences .prefButton {
+  background:var(--p-card);
+  border:1px solid var(--p-line);
+  box-shadow:0 1px 2px #1b1d2412;
+}
+#modal #preferences #grant {color:var(--p-accent)}
+#modal #preferences #grant:disabled {opacity:1; box-shadow:none; background:none; border-color:transparent; color:var(--p-secondary)}
+#preferences .prefBottom {
+  justify-content:space-between;
+  margin-top:auto;
+  padding:10px 2px 0;
+  color:var(--p-secondary);
+  font-size:11.5px;
+}
+#preferences .prefIntro {gap:16px; padding:21px 8px}
+#preferences .prefIntro svg {width:58px; height:58px; flex:none; filter:drop-shadow(0 2px 3px #1b388a36)}
+#preferences .prefIntro strong {font-size:25px; letter-spacing:-.8px; font-weight:690}
+#preferences .prefIntro span {color:var(--p-secondary); font-size:12px; margin-left:9px}
+#preferences .prefIntro small {margin-top:3px; font-size:12px}
+#preferences .prefGuide {gap:9px; min-height:58px; padding:6px 0}
+#preferences .prefGuide .prefMark {width:26px; height:26px; border-radius:7px}
+#preferences .prefGuide .prefMark .ico {width:17px; height:17px}
+#preferences .prefGuide small {margin-top:3px}
+#preferences kbd {min-width:72px; padding:0 7px; line-height:22px; font-size:12px}
+#preferences .prefInfo {display:flex; gap:9px; padding:16px 4px 6px; font-size:12px; line-height:1.65; color:var(--p-secondary)}
+#preferences .prefInfo .ico {flex:none; width:17px; height:17px; margin-top:1px}
+#modal #preferences #prefClipboard {padding-right:5px; color:var(--p-accent)}
+#preferences #prefClipboard .ico, #preferences #prefViewer .ico {width:13px; height:13px}
+#preferences.prefHistory {padding-top:12px; padding-bottom:8px}
+#preferences.prefHistory .prefHeading {padding-top:10px}
+#preferences.prefHistory .prefPrivacy {min-height:44px; padding-block:4px}
+#preferences.prefHistory .prefType {min-height:37px; gap:10px}
+#modal #preferences .prefType select {
+  box-sizing:border-box;
+  width:141px;
+  height:25px;
+  font-size:12px;
+  padding:0 5px;
+  border-radius:6px;
+  color:var(--p-ink);
+  background:var(--p-key);
+  border:1px solid var(--p-line);
+  cursor:pointer;
+}
+#modal #preferences .prefType select:disabled {opacity:.64; cursor:default}
+#preferences #prefRetention, #preferences #prefRetentionActions {
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+#preferences #prefRetention {min-height:36px; justify-content:space-between; padding:5px 3px; flex:none}
+#preferences #prefRetention #prefNote {text-align:left}
+#modal #preferences #prefRetentionConfirm {background:#c73542; color:white}
+#modal #preferences #prefRetentionConfirm:hover {background:#b52333}
+#modal #preferences #prefViewer {padding:0; color:var(--p-secondary)}
+#modal #preferences #prefViewer:hover kbd {color:var(--p-accent); background:var(--p-tint)}
+#preferences.prefHistory .prefInfo {padding:10px 3px 0; line-height:1.45; font-size:11.5px; margin-top:auto}
+@media(prefers-color-scheme:dark) {
+  #preferences.prefHistory select {color-scheme:dark}
+  #modal:has(#preferences) {
+    --p-bg:#242527;
+    --p-card:#303133;
+    --p-line:#ffffff17;
+    --p-ink:#f1f1f4;
+    --p-secondary:#b1b2b7;
+    --p-accent:#6ab1ff;
+    --p-tint:#163b61;
+    --p-error:#ff8d81;
+    --p-key:#414246;
+    --p-hover:#ffffff10;
+    --p-track:#606164;
+  }
+  #modal:has(#preferences)::backdrop {background:#15161bc7}
+}

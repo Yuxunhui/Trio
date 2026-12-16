@@ -1,0 +1,74 @@
+<section id="diff" hidden>
+  <div class="dbar" role="toolbar" aria-label="文本对比工具">
+    <label class="dchoice">
+      <select id="dTheme" aria-label="主题" title="主题" required>
+        <option value="" disabled selected>主题</option>
+        <option value="trio-paper">浅色</option>
+        <option value="vs-dark">深色</option>
+        <option value="hc-black">高对比黑</option>
+        <option value="hc-light">高对比白</option>
+      </select>
+    </label>
+    <label class="dchoice"><select id="dLanguage" aria-label="语言" title="语言"></select></label>
+    <button id="dClear" title="清除内容 Ctrl+Shift+D" aria-label="清除内容" aria-keyshortcuts="Control+Shift+D">
+      <svg viewBox="0 0 16 16"><path d="M1.5 3.5h13M6 3V1.5h4V3M3 4v10.5h10V4M6 6v6m4-6v6"/></svg>
+    </button>
+    <button id="jsonBoth" title="文本格式化 Ctrl+Shift+E" aria-label="文本格式化（JSON 键排序）" aria-keyshortcuts="Control+Shift+E">
+      <svg viewBox="0 0 16 16"><path d="M2.5 1.5h7l4 4v9h-11zM9.5 2v3.5H13M5 9l2 2 4-4"/></svg>
+    </button>
+    <div class="dsteps">
+      <button id="previous" title="上一处差异 Ctrl+←" aria-label="上一处差异" aria-keyshortcuts="Control+ArrowLeft Shift+F7"><svg viewBox="0 0 16 16"><path d="M10.5 2.5 5 8l5.5 5.5"/></svg></button>
+      <button id="next" title="下一处差异 Ctrl+→" aria-label="下一处差异" aria-keyshortcuts="Control+ArrowRight F7"><svg viewBox="0 0 16 16"><path d="M5.5 2.5 11 8l-5.5 5.5"/></svg></button>
+    </div>
+    <button id="dOptions" title="设置" aria-label="对比设置">
+      <svg viewBox="0 0 16 16"><path d="M6.6 1h2.8l.5 1.6 1.3.8 1.7-.3 1.4 2.4-1.2 1.2v2.5l1.2 1.2-1.4 2.4-1.7-.3-1.3.8-.5 1.7H6.6l-.5-1.7-1.3-.8-1.7.3-1.4-2.4 1.2-1.2V6.7L1.7 5.5l1.4-2.4 1.7.3 1.3-.8Z"/><circle cx="8" cy="8" r="2.5"/></svg>
+    </button>
+    <button id="dHistory" title="历史记录 Ctrl+S" aria-label="历史记录" aria-keyshortcuts="Control+S">
+      <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 3.5V8h4"/></svg>
+    </button>
+    <output id="dCount" aria-live="polite">0处差异</output>
+  </div>
+  <div id="dEditor"></div>
+  <dialog id="dDrawer" aria-labelledby="dSettingsTitle">
+    <div class="dTitle">
+      <span id="dSettingsTitle">设置</span>
+      <button id="dDismiss" title="关闭" aria-label="关闭设置">×</button>
+    </div>
+    <div class="dSwitches">
+      <label><input type="checkbox" role="switch" id="d-lines">显示行号</label>
+      <label><input type="checkbox" role="switch" id="d-inline">行内对比</label>
+      <label><input type="checkbox" role="switch" id="d-wrap">自动换行</label>
+      <label><input type="checkbox" role="switch" id="d-bold">字体加粗</label>
+      <label title="忽略每行开头和结尾的空白字符"><input type="checkbox" role="switch" id="d-trim">忽略空白字符</label>
+      <label title="粘贴后自动格式化 JSON"><input type="checkbox" role="switch" id="d-paste">粘贴后格式化</label>
+    </div>
+    <div class="dField">
+      <label for="dSize">字号</label>
+      <div class="dNumber">
+        <button aria-label="减小字号" data-step="-1">−</button>
+        <input id="dSize" type="number" min="8" max="48" step="1" required>
+        <button aria-label="增大字号" data-step="1">+</button>
+      </div>
+    </div>
+    <div class="dField">
+      <label for="dSpacing">字符间距</label>
+      <div class="dNumber">
+        <button aria-label="减小字符间距" data-step="-1">−</button>
+        <input id="dSpacing" type="number" min="-1" max="10" step="0.5" required>
+        <button aria-label="增大字符间距" data-step="1">+</button>
+      </div>
+    </div>
+    <div class="dField">
+      <label for="dFont">编辑器字体</label>
+      <select id="dFont">
+        <option>Menlo</option><option>Monaco</option><option>SF Mono</option>
+        <option>Courier New</option><option>Consolas</option><option>JetBrains Mono</option>
+      </select>
+    </div>
+    <p>编辑器字体需要选择系统中包含的字体</p>
+    <div class="dDrawerActions">
+      <button id="dReset">重置</button>
+      <button id="dDone">关闭</button>
+    </div>
+  </dialog>
+</section>

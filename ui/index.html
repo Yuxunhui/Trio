@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+<title>Trio</title>
+
+<style>/*MONACO_STYLE*/</style>
+<style>/*STYLE*/</style>
+<style>/*DIFF_STYLE*/</style>
+<style>/*CLIP_STYLE*/</style>
+<style>/*PREFERENCES_STYLE*/</style>
+</head>
+<body data-page="home">
+<div id="home">
+  <div class="searchbar">
+    <input id="command" placeholder="搜索工具和指令 / 粘贴文本..." spellcheck="false" autocomplete="off">
+    <button id="settings" title="设置 ⌘," class="trioGlyph"><svg viewBox="0 0 32 32"><path d="m5 10 11-6 11 6-11 6z" fill="white"/><path d="m6 16 10 5.5L26 16M6 22l10 5.5L26 22" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+  </div>
+  <b id="recents">最近使用</b>
+  <div id="launchList"></div>
+</div>
+<div id="pluginHeader" hidden>
+  <div class="crumb"><span id="pluginIcon"></span><span id="toolName"></span><span id="alias">Json</span>
+    <button id="back" title="返回工具选框" data-i="close"></button></div>
+  <div class="fill"></div>
+  <button id="pinWindow" title="窗口置顶" aria-pressed="false" data-i="pin"></button>
+  <button id="more" title="工具菜单" aria-label="工具菜单">⋮</button>
+  <button id="topIcon" title="返回工具选框"></button>
+</div>
+<div id="menu" hidden></div>
+<section id="json" hidden>
+  <div id="jsonWorkspace"><div id="jsonInput"></div><div id="jsonFilterResult" hidden></div></div>
+  <div id="jsonBar">
+    <label for="filterExpr">this</label>
+    <input id="filterExpr" placeholder='JS 过滤；示例 ".key.subkey"、"[0][1]"、".map(x=>x.val)"' spellcheck="false" autocapitalize="off" autocomplete="off">
+    <button id="prettify" title="重新格式化「Alt + F」">{}</button>
+    <button id="fold" title="折叠全部「Alt + >」" data-i="fold"></button>
+    <button id="unfold" title="展开全部「Alt + Shift + >」" data-i="unfold"></button>
+    <button id="uncomment" title="去除注释" data-i="commentOff"></button>
+    <div class="separator"></div>
+    <button id="minify" title="压缩 JSON 并复制「Alt + C」" data-i="compress"></button>
+    <button id="escape" title="压缩转义 JSON 并复制「Alt + \」" data-i="quote"></button>
+    <button id="xml" title="JSON 转 XML 并复制" data-i="angle"></button>
+    <button id="ts" title="JSON 转 TypeScript 并复制" data-i="sample"></button>
+  </div>
+</section>
+<!--DIFF-->
+<!--CLIP-->
+<dialog id="modal"><div class="bar"><b id="dialogTitle"></b><div class="fill"></div><button id="closeModal" data-i="close" title="关闭"></button></div><div id="panel"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>/*MONACO*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

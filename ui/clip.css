@@ -1,0 +1,214 @@
+/* At 577 × 449 pt, the search and footer leave exactly fifteen 25 pt rows. */
+#clip {
+  --ink:#d9d9da;
+  --hint:#ffffff87;
+  --hover:#ffffff17;
+  color-scheme:dark;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  flex:1;
+  padding:8px 9px 0;
+  background:linear-gradient(118deg,#393939,#39393a 65%,#373737);
+  box-shadow:inset 0 0 0 1px #ffffff14;
+  color:var(--ink);
+  font-family:-apple-system,"PingFang SC",sans-serif;
+}
+#clip #query {
+  height:30px;
+  width:100%;
+  flex:none;
+  -webkit-appearance:none;
+  outline:none;
+  border:none;
+  border-radius:0;
+  background:#0004;
+  color:#fff;
+  caret-color:#fff;
+  margin:0 0 8px;
+  padding:0 5px;
+  font:400 21px/30px -apple-system,"PingFang SC",sans-serif;
+  -webkit-user-select:text;
+}
+#clip #warning {font-size:11px;line-height:15px;padding:0 5px 4px;color:#ffd297}
+#clip #history {display:flex;flex:1;min-height:0}
+#clip #sidebar {width:50%;flex:none;min-width:0;border:0;background:none}
+#clip #list {
+  height:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  scrollbar-width:none;
+  overscroll-behavior:none;
+  overflow-anchor:none;
+  padding:0;
+}
+#clip #list::-webkit-scrollbar {display:none}
+#clipRows {position:relative}
+#clip .entry {
+  position:absolute;
+  left:0;right:0;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  height:25px;
+  padding:0 7px 0 6px;
+  margin:0;
+  border-radius:0;
+  cursor:pointer;
+  color:var(--ink);
+  font:475 16px/25px -apple-system,"PingFang SC",sans-serif;
+}
+#clip .entry:hover {background:#ffffff0b}
+#clip .entry.chosen {
+  color:#fff;
+  background:linear-gradient(90deg,#35858a 0%,#34898e 76%,#32858ae6 96%,#32858ab8);
+}
+#clip .entry img,#clip .entry .type {
+  width:20px; height:20px;
+  border-radius:4px;
+  flex:none;
+  object-fit:contain;
+}
+#clip .entry .type {
+  display:grid;
+  place-items:center;
+  color:#fff;
+  background:linear-gradient(145deg,#81858a,#62656b);
+}
+#clip .entry .type .ico {width:14px;height:14px}
+#clip .entry .type.jsonType {background:#4f4b55}
+#clip .snippetIcon {width:20px;height:23px;flex:none;overflow:visible}
+#clip .entry .name {
+  flex:1;
+  display:block;
+  font:inherit;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#clip .entry .ico {height:12px;width:12px;flex:none}
+#clip .entry kbd {
+  min-width:25px;
+  font:inherit;
+  color:var(--hint);
+  border:none;
+  padding:0;
+  background:none;
+}
+#clip .entry.chosen kbd {color:white;opacity:1!important}
+#clip .entry kbd:empty {display:none}
+#clip #preview {
+  position:relative;
+  min-width:0;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  padding:0 5px 0 6px;
+  font:500 11px/14px -apple-system,"PingFang SC",sans-serif;
+}
+#clip #content {
+  min-height:0;
+  flex:1;
+  overflow:auto;
+  padding:0;
+  font:inherit;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  -webkit-user-select:text;
+  tab-size:4;
+}
+#clip #content.picture {display:grid;place-items:center;background:transparent;overflow:hidden}
+#clip #content img {max-width:100%;max-height:100%;min-height:0;object-fit:contain}
+#clip .clipFile {
+  display:grid;
+  grid-template-columns:18px minmax(0,1fr);
+  gap:2px 6px;
+  direction:ltr;
+  padding:6px 4px 6px 0;
+}
+#clip .clipFile+.clipFile {border-top:1px solid #ffffff12}
+#clip .clipFile .ico {grid-row:span 2;width:18px;height:18px;color:#9bd8ec}
+#clip .clipFileName {color:#eee;font-size:12px;line-height:16px}
+#clip .clipFileParent {color:#b2b2b3;font-weight:400}
+#clip #details {
+  flex:none;
+  white-space:pre-line;
+  text-align:center;
+  color:var(--hint);
+  font:500 11px/16px -apple-system,"PingFang SC",sans-serif;
+  padding:4px 0 1px;
+  border:0;
+}
+#clip button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  flex:none;
+  height:22px;
+  padding:0 5px;
+  border:0;
+  border-radius:4px;
+  background:none;
+  font-size:11px;
+  white-space:nowrap;
+  color:inherit;
+}
+#clip button:disabled {opacity:.4;cursor:default}
+#clip button:hover:enabled,#clip button:focus-visible,#clip button.active {background:var(--hover);color:#fff}
+#clip button .ico {width:14px;height:14px}
+#clip button.primary {background:#31878c;color:white}
+#clip button.primary:hover {background:#399ba1}
+#clip #clipActions,#clip #send,#clip #filters,#clip #clipBar,#clip #clipTools {display:flex;align-items:center}
+#clipActions {
+  position:absolute;
+  bottom:2px;
+  left:50%;
+  transform:translateX(-50%);
+  padding:3px;
+  border:1px solid #ffffff1a;
+  border-radius:7px;
+  background:#242424fa;
+  box-shadow:0 2px 9px #0003;
+  opacity:0;
+  transition:opacity .12s;
+}
+#clip #preview:hover #clipActions,#clipActions:focus-within {opacity:1}
+#clip #clipActions button {min-width:28px}
+#clip #clipActions button.active {color:#8ee7ed}
+#clip #clipActions button.active .ico {fill:currentColor}
+#clip #send {border-right:1px solid #ffffff30;padding-right:3px;margin-right:3px}
+#clip #clipBar {
+  flex:none;
+  height:28px;
+  gap:2px;
+  color:#ffffff98;
+  font-size:11px;
+}
+#clip #clipTools {margin-left:auto}
+#clip #filters button {padding-inline:4px}
+#clip #retention {margin-right:6px;white-space:nowrap}
+#clip #count {position:absolute;left:50%;transform:translateX(-50%);color:#d6d6d6;font-weight:500;white-space:nowrap}
+#clip #clipTools,#clip #filters,#clip #clipHome {transition:opacity .12s}
+#clip #clipBar:not(:hover):not(:focus-within) :is(#filters,#clipTools,#clipHome) {opacity:.86}
+#clip #clipBar:not(:hover):not(:focus-within) #retention {visibility:hidden}
+#clip #welcome {width:100%;font-size:12px}
+#clip .empty {
+  display:flex;
+  height:100%;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  gap:9px;
+  padding:12px;
+  color:#bbb;
+}
+#clip .empty strong {font-size:16px;color:#eee;font-weight:500}
+#clip .empty .ico {width:29px;height:29px}
+#clip .empty button {height:27px;padding:0 14px;font-size:12px;margin-top:8px}
+#modal .clipClearRange {display:flex;align-items:center;gap:10px;margin:12px 0}
+@media (max-width:540px) {
+  #clip #count,#clip #retention {display:none}
+  #clip #clipActions button {min-width:20px}
+}

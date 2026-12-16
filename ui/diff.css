@@ -1,0 +1,191 @@
+#diff {
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  flex:1;
+  overflow:hidden;
+  background:#fff;
+}
+#diff[hidden] { display:none }
+#diff .dbar {
+  display:flex;
+  align-items:center;
+  gap:20px;
+  flex:none;
+  box-sizing:border-box;
+  height:40px;
+  padding:8px 20px;
+  background:white;
+  color:#606266;
+  color-scheme:light;
+  font:12px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+}
+#diff .dbar button, #diff .dbar select, #diff .dbar output {
+  box-sizing:border-box;
+  appearance:none;
+  -webkit-appearance:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  height:24px;
+  margin:0;
+  padding:0;
+  border:1px solid #dcdfe6;
+  border-radius:3px;
+  background:#fff;
+  color:inherit;
+  box-shadow:none;
+  font:inherit;
+  cursor:pointer;
+}
+#diff .dbar button { width:36px }
+#diff .dbar svg {
+  width:12px;
+  height:12px;
+  stroke:currentColor;
+  stroke-width:1;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  fill:none;
+  pointer-events:none;
+}
+#diff .dbar button:is(:hover,:focus-visible):not(:disabled) {color:#409eff; border-color:#c6e2ff; background:#ecf5ff}
+#diff .dbar button:active:not(:disabled) {border-color:#409eff}
+#diff .dbar button:disabled {cursor:default; color:#c0c4cc; opacity:1}
+#diff .dbar .dchoice {position:relative; min-width:0; display:block; width:100px}
+#diff .dbar .dchoice::after {
+  content:"";
+  position:absolute;
+  top:7px;
+  right:12px;
+  width:6px;
+  height:6px;
+  border:solid #a8abb2;
+  border-width:0 1px 1px 0;
+  transform:rotate(45deg);
+  pointer-events:none;
+}
+#diff .dbar select {
+  width:100%;
+  text-align:left;
+  padding:0 22px 0 7px;
+  border-radius:4px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#diff .dbar select:invalid {color:#a8abb2}
+#diff .dbar select:hover {border-color:#c0c4cc}
+#diff .dbar select:focus {border-color:#409eff}
+#diff .dsteps {display:flex; align-items:center}
+#diff .dsteps button:first-child {border-top-right-radius:0; border-bottom-right-radius:0}
+#diff .dsteps button+button {margin-left:-1px; border-top-left-radius:0; border-bottom-left-radius:0}
+#diff .dbar output {
+  margin-left:auto;
+  padding:0 9px;
+  color:#e6a23c;
+  background:#fdf6ec;
+  border-color:#faecd8;
+  border-radius:4px;
+  white-space:nowrap;
+  cursor:help;
+}
+#diff .dbar output[data-same] {color:#579f34; background:#f0f9eb; border-color:#e1f3d8}
+#diff #dEditor {position:relative; flex:1; width:100%; min-height:0; min-width:0; overflow:hidden}
+#diff #dDrawer {
+  position:fixed;
+  inset:56px 0 0 auto;
+  margin:0;
+  padding:20px;
+  width:min(360px,100vw);
+  max-width:none;
+  height:calc(100vh - 56px);
+  max-height:none;
+  box-sizing:border-box;
+  overflow:auto;
+  background:#fff;
+  color:#606266;
+  color-scheme:light;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  border:0;
+  border-radius:0;
+  box-shadow:-4px 0 20px #0002;
+}
+#diff #dDrawer:not([open]) {display:none}
+#diff #dDrawer[open] {display:flex; flex-direction:column}
+#diff #dDrawer::backdrop {
+  background:linear-gradient(transparent 56px, #0007 56px);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+#diff #dDrawer .dTitle, #diff .dSwitches label, #diff .dField, #diff .dNumber, #diff .dDrawerActions {
+  display:flex;
+  align-items:center;
+  flex:none;
+}
+#diff #dDrawer .dTitle {justify-content:space-between; color:#72767b; font-size:16px; margin-bottom:30px}
+#diff #dDrawer button, #diff #dDrawer select, #diff #dDrawer input[type=number] {
+  display:flex;
+  box-sizing:border-box;
+  align-items:center;
+  justify-content:center;
+  height:32px;
+  padding:0 14px;
+  color:#606266;
+  background:#fff;
+  font:inherit;
+  font-size:14px;
+  border-radius:4px;
+  border:1px solid #dcdfe6;
+  box-shadow:none;
+}
+#diff #dDrawer button:hover {color:#409eff; border-color:#c6e2ff; background:#ecf5ff}
+#diff #dDrawer button:disabled {opacity:0.45; cursor:default}
+#diff #dDrawer #dDismiss {height:22px; padding:0; border:0; background:none; font-size:22px; font-weight:300}
+#diff .dSwitches {display:grid; grid-template-columns:1fr 1fr; row-gap:22px; margin-bottom:32px}
+#diff .dSwitches label {gap:9px; cursor:pointer; white-space:nowrap}
+#diff #dDrawer input[type=checkbox] {
+  -webkit-appearance:none;
+  appearance:none;
+  width:40px;
+  height:20px;
+  margin:0;
+  padding:2px;
+  border:0;
+  border-radius:12px;
+  background:#dcdfe6;
+  cursor:pointer;
+  transition:background .15s;
+}
+#diff #dDrawer input[type=checkbox]::before {
+  content:"";
+  display:block;
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  background:#fff;
+  transition:transform .15s;
+}
+#diff #dDrawer input[type=checkbox]:checked {background:#409eff}
+#diff #dDrawer input[type=checkbox]:checked::before {transform:translateX(20px)}
+#diff .dField {gap:10px; margin-bottom:18px}
+#diff .dField label {width:78px}
+#diff #dDrawer .dField select, #diff .dNumber {flex:1; min-width:0}
+#diff #dDrawer .dField select {-webkit-appearance:menulist; text-align:left; padding-left:8px}
+#diff #dDrawer .dNumber button {width:33px; font-size:16px; background:#f5f7fa; border-radius:4px 0 0 4px}
+#diff #dDrawer .dNumber button:last-child {border-radius:0 4px 4px 0}
+#diff #dDrawer .dNumber input {flex:1; min-width:0; margin:0 -1px; padding:0; border-radius:0; text-align:center}
+#diff #dDrawer .dNumber input::-webkit-inner-spin-button {-webkit-appearance:none}
+#diff #dDrawer p {font-size:12px; color:#909399; margin:-9px 0 18px 88px}
+#diff .dDrawerActions {justify-content:flex-end; gap:12px; margin-top:auto; padding-top:20px}
+#diff #dDrawer #dDone {color:#fff; background:#409eff; border-color:#409eff}
+#diff #dDrawer #dDone:hover {background:#66b1ff}
+@media(prefers-reduced-motion:no-preference) {
+  #diff #dDrawer[open] {animation:trioDiffSlide .2s ease-out}
+}
+@keyframes trioDiffSlide {from {transform:translateX(100%)} to {transform:translateX(0)}}
+@media(max-width:680px) {
+  #diff .dbar {gap:8px; padding-inline:10px}
+}

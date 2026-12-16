@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleExecutable</key><string>Trio</string>
+  <key>CFBundleIdentifier</key><string>local.trio.desktop</string>
+  <key>CFBundleIconFile</key><string>Trio.icns</string>
+  <key>CFBundleName</key><string>Trio</string>
+  <key>CFBundleDisplayName</key><string>Trio</string>
+  <key>CFBundleShortVersionString</key><string>0.5.3</string>
+  <key>CFBundleVersion</key><string>8</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPasteboardUsageDescription</key><string>按你的操作粘贴内容。启用历史记录后，按所选类型保存新复制的文本、图片或文件路径。</string>
+</dict>
+</plist>

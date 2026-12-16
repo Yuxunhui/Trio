@@ -1,0 +1,46 @@
+<section id="clip" hidden>
+  <input id="query" type="text" role="combobox" aria-label="搜索剪贴板" aria-controls="list"
+         aria-expanded="true" aria-autocomplete="list" autocomplete="off" autocapitalize="off"
+         autocorrect="off" spellcheck="false">
+  <div id="warning" role="alert" hidden></div>
+  <article id="history">
+    <div id="sidebar">
+      <div id="list" role="listbox" aria-label="历史记录"><div id="clipRows"></div></div>
+    </div>
+    <div id="preview" aria-labelledby="previewTitle">
+      <div id="previewTitle" hidden>预览</div>
+      <div id="content" class="code" dir="auto"></div>
+      <div id="details"></div>
+      <div id="clipActions" hidden>
+        <div id="send">
+          <button data-to="raw" data-i="braces" title="发送到 JSON 编辑器"></button>
+          <button data-to="left" title="发送到文本对比左侧">左侧</button>
+          <button data-to="right" title="发送到文本对比右侧">右侧</button>
+        </div>
+        <button id="pin" data-i="pin" title="收藏到全部片段 ⌘P"></button>
+        <button id="del" data-i="trash" title="删除这条历史记录 ⌘⌫"></button>
+        <button id="copyClip" data-i="copy" title="复制 ⌘C"></button>
+        <button id="pasteClip" data-i="enter" title="粘贴 ↩"></button>
+      </div>
+    </div>
+    <div id="welcome" hidden></div>
+  </article>
+  <div id="clipBar">
+    <button id="clipHome" data-i="up" title="返回工具选框"></button>
+    <div id="filters" role="group" aria-label="分类">
+      <button data-filter="all" class="active">全部</button>
+      <button data-filter="text">文本</button>
+      <button data-filter="image">图片</button>
+      <button data-filter="files" title="文件和文件夹">文件</button>
+      <button data-filter="json">JSON</button>
+      <button data-filter="pinned">收藏</button>
+    </div>
+    <span id="count"></span>
+    <div id="clipTools">
+      <span id="retention"></span>
+      <button id="record"></button>
+      <button id="cClear" data-i="trash" title="清除历史记录…"></button>
+      <button id="clipPrefs" data-i="settings" title="剪贴板设置"></button>
+    </div>
+  </div>
+</section>
