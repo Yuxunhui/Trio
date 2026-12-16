@@ -1,0 +1,10 @@
+/target/
+/build/
+.DS_Store
+/node_modules/
+*.sqlite3*
+history.json
+*.dmg
+*.app/
+*.log
+__pycache__/
