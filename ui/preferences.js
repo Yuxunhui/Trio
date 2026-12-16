@@ -5,7 +5,7 @@ window.Prefs = (() => {
   const names=['JSON 编辑器','文本代码对比','剪贴板','工具选框'];
   const symbols=['braces','diff','clip','search'];
   const order=[3,0,1,2];
-  const version='0.5.3';
+  const version='0.6.1';
   const periods=new Map([[1,'24 小时'],[7,'1 周（7 天）'],[30,'1 个月（30 天）'],
     [90,'3 个月（90 天）'],[365,'1 年（365 天）']]);
   const types={textDays:'纯文本',imageDays:'图片',fileDays:'文件列表'};
@@ -106,7 +106,7 @@ window.Prefs = (() => {
       toggle('setRecord','记录剪贴板',state.recording)+'</div>';
   }
   function grantHint() {
-    return state.trusted?'已获得辅助功能权限，可按回车直接粘贴。':'需要 macOS 辅助功能权限。未授权时可先复制，再按 ⌘V。';
+    return state.trusted?'按回车或双击记录即可粘贴。按 ⌘C 只复制。':'自动粘贴需要 macOS 辅助功能权限。未授权时只能复制。';
   }
   function grantRow() {
     return '<div class="prefRow prefPrivacy"><div class="fill">粘贴回上一个应用<small id="prefGrantHint">'+grantHint()+
@@ -131,10 +131,14 @@ window.Prefs = (() => {
     modal.close();
   }
   function settings() {
-    dialog('Trio 设置','<div id="preferences">'+
+    dialog('Trio 设置','<div id="preferences" class="prefGeneral">'+
       '<button id="prefAbout" class="prefLink">关于 Trio'+icon('right')+'</button>'+
       '<div class="prefHeading"><b>全局快捷键</b><small id="prefNote" role="status"></small></div>'+
       '<div class="prefGroup">'+order.map(shortcutRow).join('')+'</div>'+
+      '<button id="prefNav" class="prefGroup" aria-labelledby="navLabel navAction" aria-describedby="navHint">'+
+      '<span class="prefMark" aria-hidden="true">'+icon('link')+'</span>'+
+      '<span class="fill"><b id="navLabel">快速导航</b><small id="navHint">在工具选框输入关键词，按回车打开常用网页。</small></span>'+
+      '<span id="navAction">管理关键词'+icon('right')+'</span></button>'+
       '<div class="prefHeading"><b>剪贴板与隐私</b></div>'+
       '<div class="prefGroup" id="prefPrivacy">'+privacy()+'</div>'+
       '<div class="prefBottom"><span>Trio '+version+'</span><button id="quit" class="prefButton">退出 Trio</button></div></div>');
@@ -145,10 +149,85 @@ window.Prefs = (() => {
     }
     renderKeys();
     message();
+    click('prefNav',()=>open('navigation'));
     click('prefAbout',()=>open('about'));
     click('quit',()=>{ exit(); call('quit'); });
     click('prefClipboard',()=>open('clipboard'));
     wirePrivacy();
+  }
+  async function navigation(action='list',params={}) {
+    if(saving) return;
+    const current=++generation;
+    saving=true;
+    if(action==='list') {
+      dialog('快速导航','<div id="preferences"><div class="prefHeading">正在读取导航…</div></div>');
+    }
+    const controls=all('input,button',$('preferences'));
+    controls.forEach(el=>el.disabled=true);
+    const res=await call('navigation.'+action,params);
+    if(res.ok) setNavigationLinks(res.links);
+    if(current!==generation||!shown()||page!=='navigation') return;
+    saving=false;
+    if(res.ok) return navigationList(res.links);
+    if(action==='list') {
+      navigationList([]);
+      $('navList').hidden=true;
+      $('navAdd').hidden=true;
+    } else controls.forEach(el=>el.disabled=false);
+    $('navError').textContent=res.error||'无法访问快速导航，请重试。';
+  }
+  function navigationList(links) {
+    const rows=links.map(({keyword,title,url},i)=>
+      '<div class="prefRow navRow"><kbd>'+escapeHTML(keyword)+'</kbd>'+
+      '<div class="fill">'+escapeHTML(title)+'<small dir="ltr">'+escapeHTML(url)+'</small></div>'+
+      '<button id="navEdit'+i+'" class="prefButton" aria-label="编辑 '+escapeHTML(title)+'">编辑</button>'+
+      '<button id="navDelete'+i+'" class="prefMini" aria-label="删除 '+escapeHTML(title)+'" title="删除">'+icon('trash')+'</button></div>').join('');
+    dialog('快速导航','<div id="preferences" class="prefNavigation">'+
+      '<button id="prefSettings" class="prefLink">'+icon('settings')+'设置与快捷键</button>'+
+      '<div class="prefHeading"><b>网页关键词</b><button id="navAdd" class="navPrimary">＋ 添加导航</button></div>'+
+      '<div id="navList" class="prefGroup">'+(rows||
+        '<div class="navEmpty">'+icon('link')+'<b>为常用网页设置关键词</b><small>例如，将「文档」设为 docs，在工具选框输入 docs 后按回车打开。</small></div>')+'</div>'+
+      '<small id="navError" role="alert"></small>'+
+      '<div class="prefInfo">'+icon('keyboard')+'<div>在工具选框输入关键词，按回车用默认浏览器打开网页。<br>网址含有 <code>{query}</code> 时，可以在关键词后加空格并输入搜索内容。</div></div></div>');
+    $('panel').scrollTop=0;
+    click('prefSettings',()=>open('settings'));
+    click('navAdd',()=>editNavigation(links));
+    links.forEach((link,i)=>{
+      click('navEdit'+i,()=>editNavigation(links,link));
+      click('navDelete'+i,()=>deleteNavigation(links,link));
+    });
+  }
+  function editNavigation(links,link={keyword:'',title:'',url:''}) {
+    const field=(id,label,hint)=>'<label class="prefRow" for="'+id+'">'+label+
+      '<input id="'+id+'" type="text" placeholder="'+hint+'" autocorrect="off" autocapitalize="off" spellcheck="false"></label>';
+    dialog(link.keyword?'编辑快速导航':'添加快速导航','<div id="preferences" class="prefNavigation">'+
+      '<form id="navForm" autocomplete="off"><div class="prefHeading"><b>网页信息</b><small>仅保存在本机</small></div>'+
+      '<div class="prefGroup">'+field('navKeyword','关键词','docs')+field('navTitle','名称','文档')+
+      field('navUrl','网址','https://example.org/search?q={query}')+'</div>'+
+      '<div class="prefInfo">'+icon('link')+'<div>可直接填写 HTTP 或 HTTPS 网址。需要搜索时，在网址里用 <code>{query}</code> 代表关键词后的内容。只输入关键词时，<code>{query}</code> 会替换为空字符串。</div></div>'+
+      '<small id="navError" role="alert"></small>'+
+      '<div class="actions"><button type="button" id="navCancel" class="prefButton">取消</button>'+
+      '<button type="submit" id="navSave" class="navPrimary">保存</button></div></form></div>');
+    $('navKeyword').value=link.keyword;
+    $('navTitle').value=link.title;
+    $('navUrl').value=link.url;
+    $('navForm').onsubmit=e=>{
+      e.preventDefault();
+      navigation('save',{original:link.keyword,keyword:$('navKeyword').value.trim(),
+        title:$('navTitle').value.trim(),url:$('navUrl').value.trim()});
+    };
+    click('navCancel',()=>navigationList(links));
+    $('navKeyword').focus();
+  }
+  function deleteNavigation(links,link) {
+    dialog('删除快速导航','<div id="preferences" class="prefNavigation">'+
+      '<div class="navPrompt">要删除「'+escapeHTML(link.title)+'」吗？删除后将无法再用关键词「'+escapeHTML(link.keyword)+'」打开此网页。</div>'+
+      '<small id="navError" role="alert"></small>'+
+      '<div class="actions"><button id="navCancel" class="prefButton">取消</button>'+
+      '<button id="navConfirmDelete">确认删除</button></div></div>');
+    click('navCancel',()=>navigationList(links));
+    click('navConfirmDelete',()=>navigation('delete',{keyword:link.keyword}));
+    $('navCancel').focus();
   }
   function wirePrivacy() {
     click('setRecord',async()=>{
@@ -283,8 +362,8 @@ window.Prefs = (() => {
     const guides=[
       '粘贴 JSON 后自动排版。输入 .key 或 [0] 筛选内容，按 ⌥C 压缩并复制。',
       '把两个版本分别贴到左右两栏，按 F7 跳到下一处差异。',
-      '在工具选框输入 clipboard 查看历史，输入 clear 清理。按 ⌘P 收藏。',
-      '输入工具名或直接粘贴文本。用方向键选择，按回车打开。'
+      '单击预览，回车或双击粘贴。⌘C 只复制，⌘P 收藏。',
+      '输入工具名或网页关键词，按回车打开。输入 nav 管理快速导航。'
     ];
     const guide=order.map(i=>{
       const item=state.hotkeys[i];
@@ -318,17 +397,23 @@ window.Prefs = (() => {
       else notify(error);
       return;
     }
-    page=['about','clipboard'].includes(name)?name:'settings';
+    page=['about','clipboard','navigation'].includes(name)?name:'settings';
     saving=false;
     pending=null;
     state=res;
     statusUpdate();
     if(page==='about') about();
     else if(page==='clipboard') clipboard();
+    else if(page==='navigation') return navigation();
     else settings();
     $('panel').scrollTop=0;
   }
   modal.addEventListener('cancel',event=>{
+    if(page==='navigation' && (saving || $('navCancel'))) {
+      event.preventDefault();
+      if(!saving) $('navCancel').click();
+      return;
+    }
     if(pending) {
       event.preventDefault();
       cancelPeriod();

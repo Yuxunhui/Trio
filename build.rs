@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rerun-if-changed=native/App.m");
     println!("cargo:rerun-if-changed=native/Shortcuts.h");
     println!("cargo:rerun-if-changed=native/Clipboard.h");
+    println!("cargo:rerun-if-changed=native/Paste.h");
     if std::env::var("CARGO_CFG_TARGET_OS").unwrap() != "macos" {
         return;
     }

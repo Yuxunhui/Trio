@@ -2,6 +2,7 @@ mod convert;
 mod diff;
 mod history;
 mod json;
+mod navigation;
 #[cfg(test)]
 #[path = "../tests/replay/cases.rs"]
 mod replay;
@@ -51,6 +52,10 @@ fn dispatch(req: Value) -> Value {
             req["space"] == true,
             req["case"] == true,
         ),
+        "internal.navigation.list"
+        | "internal.navigation.save"
+        | "internal.navigation.delete"
+        | "internal.navigation.resolve" => navigation::handle(&req, cmd),
         "internal.open" | "internal.retention" | "internal.purge" | "internal.used"
         | "history.add" | "history.list" | "history.get" | "history.clear" | "history.pin"
         | "history.delete" => STORE

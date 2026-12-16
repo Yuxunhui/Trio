@@ -19,6 +19,12 @@ iconutil -c icns -o "$app/Contents/Resources/Trio.icns" "$dir/Trio.iconset"
 cp native/Info.plist "$app/Contents/Info.plist"
 cp ui/vendor/LICENSE ui/vendor/ThirdPartyNotices.txt ui/vendor/YAML-LICENSE "$app/Contents/Resources/"
 install -S -m 755 "$CARGO_TARGET_DIR/release/trio" "$app/Contents/MacOS/Trio"
+# The linker can add absolute object paths in N_OSO even with Rust path remapping.
+xcrun strip -S "$app/Contents/MacOS/Trio"
+if LC_ALL=C grep -aFq -e "$HOME/" -e "$PWD/" -e '/Users/' -e '/private/var/folders/' "$app/Contents/MacOS/Trio"; then
+  echo "可执行文件仍包含本机构建路径，已停止打包。" >&2
+  exit 1
+fi
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - --identifier local.trio.desktop "$app"
 codesign --verify --strict --verbose=2 "$app"

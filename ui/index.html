@@ -14,10 +14,11 @@
 <body data-page="home">
 <div id="home">
   <div class="searchbar">
-    <input id="command" placeholder="搜索工具和指令 / 粘贴文本..." spellcheck="false" autocomplete="off">
+    <input id="command" placeholder="搜索工具和指令 / 输入关键词 / 粘贴文本..." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">
     <button id="settings" title="设置 ⌘," class="trioGlyph"><svg viewBox="0 0 32 32"><path d="m5 10 11-6 11 6-11 6z" fill="white"/><path d="m6 16 10 5.5L26 16M6 22l10 5.5L26 22" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
   </div>
-  <b id="recents">最近使用</b>
+  <div class="launchHeading"><b id="recents">最近使用</b>
+    <button id="manageLinks" hidden>管理快速导航</button></div>
   <div id="launchList"></div>
 </div>
 <div id="pluginHeader" hidden>

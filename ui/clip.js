@@ -5,6 +5,26 @@ const clipPageSize=100, clipRowHeight=25;
 const clipPages=new Map();
 let matchedClips=0, clipIndex=0, clipWindow='';
 const hasSnippets=()=>filter==='all'&&!query.value.trim();
+let pastePending=false, manualCopy=false, clipSession=0;
+window.addEventListener('blur',()=>++clipSession);
+
+function explainPaste(copied) {
+  dialog(copied?'已复制，尚未自动粘贴':'开启自动粘贴',
+    '<p>Trio 需要「辅助功能」权限，才能回到原应用替你按 ⌘V。</p>'+
+    '<p>按系统提示为 Trio 开启权限。回到输入框后重新唤起剪贴板，按回车或双击记录即可粘贴。</p>'+
+    '<div class="actions"><button id="manualCopy">'+(copied?'收起，手动按 ⌘V':'暂不开启')+'</button>'+
+    '<button id="allowPaste" class="primary">前往授权…</button></div>');
+  click('manualCopy',()=>{
+    $('modal').close();
+    if(copied) { manualCopy=true; call('hide'); }
+  });
+  click('allowPaste',async()=>{
+    $('modal').close();
+    const res=await call('grant');
+    if(success(res)) { state=res; statusUpdate(); }
+  });
+}
+click('pasteAccess',()=>explainPaste(false));
 
 function statusUpdate() {
   setBtn('record',state.recording?'pause':'play',state.recording?'暂停':'开启记录');
@@ -15,9 +35,12 @@ function statusUpdate() {
   $('warning').hidden=!warning;
   $('warning').textContent=warning;
   const days=n=>n===0?'暂停':(n??30)+' 天';
-  $('retention').textContent='本机保存';
+  if(state.trusted) manualCopy=false;
+  $('pasteAccess').hidden=!!state.trusted;
+  $('retention').hidden=!state.trusted;
+  $('retention').textContent='↩ 或双击粘贴';
   $('retention').title='文字 '+days(state.textDays)+'，图片 '+days(state.imageDays)+'，文件 '+days(state.fileDays);
-  $('pasteClip').title=state.trusted?'粘贴到上一个应用 ↩':'复制并收起，再按 ⌘V 粘贴';
+  $('pasteClip').title=state.trusted?'粘贴到上一个应用 ↩':'复制，自动粘贴需要辅助功能权限';
   $('pasteClip').setAttribute('aria-label',$('pasteClip').title);
 }
 async function refreshState() {
@@ -310,24 +333,32 @@ function openSnippets() {
   return pendingList;
 }
 async function useAfterSearch(index) {
-  const search=query.value, category=filter;
+  const search=query.value, category=filter, frame=revision, session=clipSession;
   let wait;
   do { wait=pendingList; await wait; } while(wait!==pendingList);
-  if(tab!=='clip'||query.value!==search||filter!==category||$('modal').open) return;
+  if(frame!==revision||session!==clipSession||tab!=='clip'||query.value!==search||filter!==category||$('modal').open) return;
   if(hasSnippets()&&matchedClips&&(index===0 || (index===undefined&&selected===0))) return openSnippets();
   return use(index===undefined?selected:items[index-Number(hasSnippets())]?.id,true);
 }
 async function use(id,paste) {
-  if(!id) return;
+  if(!id||pastePending) return;
+  const frame=revision, session=clipSession;
+  if(paste) pastePending=true;
   const res=await call('use',{id,paste});
+  if(paste) pastePending=false;
+  if(frame!==revision||session!==clipSession||$('modal').open) return;
   if(!success(res)) return;
   if(!paste) {
     if(tab==='clip') await updateClips();
     return notify('已复制');
   }
-  if(res.manual) {
-    if(state.trusted) notify('已复制，请切回目标应用后按 ⌘V');
-    else await call('hide');
+  if(res.result==='permission') {
+    state.trusted=false;
+    statusUpdate();
+    if(manualCopy) await call('hide');
+    else explainPaste(true);
+  } else if(res.result==='noTarget') {
+    notify('已复制。未找到原应用，请切回输入框按 ⌘V。',3500);
   }
 }
 async function mutate(action,params={}) {
@@ -342,11 +373,12 @@ clipList.onclick=e=>{
   if(!el) return;
   query.focus();
   if(+el.dataset.id===0) openSnippets();
+  else if(e.target.closest('kbd')&&el.classList.contains('chosen')) use(+el.dataset.id,true);
   else selectItem(+el.dataset.id);
 };
 clipList.ondblclick=e=>{
   const el=e.target.closest('.entry[data-id]');
-  if(el) use(+el.dataset.id,true);
+  if(el&&!e.target.closest('kbd')) use(+el.dataset.id,true);
 };
 query.oninput=()=>updateClips(true);
 bindChoices('#filters [data-filter]','filter',key=>{

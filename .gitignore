@@ -4,6 +4,7 @@
 /node_modules/
 *.sqlite3*
 history.json
+navigation.json
 *.dmg
 !dist/Trio-*-arm64.dmg
 *.app/

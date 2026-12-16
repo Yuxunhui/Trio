@@ -121,6 +121,7 @@ click('pinWindow',async()=>{
   notify(state.pinned?'窗口已置顶':'已取消窗口置顶',1100);
 });
 const toolsList={
+  navigation:{label:'快速导航',alias:'nav 导航',glyph:'<i class="webLogo">'+icon('link')+'</i>'},
   clear:{label:'清除剪贴板历史',alias:'clear 清除',glyph:'<i class="slogo">'+icon('trash')+'</i>'},
   diff:{label:'文本代码对比',alias:'文本对比 差异 dui bi wenben daima compare code diff',glyph:'<i class="dlogo"></i>'},
   json:{label:'Json',alias:'json 编辑器 格式化 解析 压缩 jx',glyph:'<i class="jlogo">JSON</i>'},
@@ -129,14 +130,66 @@ const toolsList={
 };
 const cmdInput=$('command');
 let matching=[],choice=0,payload=null;
+let navigationLinks=[], openingLink=false;
+const webMatches=new Map();
+function setNavigationLinks(links) {
+  navigationLinks=links;
+  if(tab==='home') { choice=0; renderHome(); }
+}
+function navigationInput(value) {
+  const text=value.trim();
+  const word=text.split(/\s/,1)[0];
+  return {keyword:word.toLowerCase(),query:text.slice(word.length).trim()};
+}
+function matchLinks(value) {
+  webMatches.clear();
+  if(!value || payload!==null) return;
+  const {keyword,query}=navigationInput(value);
+  if(matching[0]==='clear'||matching[0]==='navigation') return;
+  const exact=navigationLinks.find(item=>item.keyword===keyword);
+  const term=value.toLowerCase();
+  if(!exact&&matching.some(k=>toolsList[k].label.toLowerCase()===term||toolsList[k].alias.split(' ').includes(term))) return;
+  const matches=exact?[exact]:navigationLinks.filter(item=>
+    item.keyword.startsWith(term)||item.title.toLowerCase().includes(term));
+  for(const item of matches) {
+    webMatches.set('web:'+item.keyword,{...item,query:exact?query:''});
+  }
+  if(exact) matching=[];
+  matching=[...webMatches.keys(),...matching];
+}
+function resultRow(key,i) {
+  const item=webMatches.get(key);
+  const tool=item?toolsList.navigation:toolsList[key];
+  let detail=tool.label;
+  if(item) {
+    let host='';
+    try { host=new URL(item.url).host; } catch {}
+    detail=host+(item.url.includes('{query}')&&!item.query?'  ·  空格后可输入查询内容':'');
+  }
+  return '<button class="tile webResult '+(i===choice?'chosen':'')+'" data-launch="'+escapeHTML(key)+'">'+
+    tool.glyph+'<span class="webLabel"><strong>'+escapeHTML(item?item.title:tool.label)+'</strong>'+
+    (item?'<small>'+escapeHTML(detail)+'</small>':'')+'</span>'+
+    (item?'<kbd>'+escapeHTML(item.keyword)+'</kbd>':'')+'<span class="webOpen">打开 ↩</span></button>';
+}
+click('manageLinks',()=>openPreferences('navigation'));
 function renderHome() {
   const query=cmdInput.value.trim().toLowerCase();
   const order=[...new Set([...(state.recent||[]),'diff','json','clip','settings'])];
   matching=order.filter(k=>toolsList[k]&&(!query||payload!==null||(toolsList[k].label+' '+toolsList[k].alias).toLowerCase().includes(query)));
   if(payload!==null) matching=/^\s*[\[{]/.test(payload)?['json','diff']:['diff','json'];
   else if(/^(?:clear|清除)(?:\s+(?:5|15))?$/.test(query)) matching=['clear'];
+  else if(['nav','导航','快速导航'].includes(query)) matching=['navigation'];
+  matchLinks(cmdInput.value.trim());
   if(!matching[choice]) choice=0;
-  $('recents').textContent=query?'匹配结果':'最近使用';
+  const hasLinks=webMatches.size>0;
+  $('manageLinks').hidden=!hasLinks;
+  $('launchList').classList.toggle('webResults',hasLinks);
+  $('launchList').scrollTop=0;
+  $('recents').textContent=hasLinks?(matching.length===webMatches.size?'快速导航':'匹配结果'):query?'匹配结果':'最近使用';
+  if(hasLinks) {
+    $('launchList').innerHTML=matching.map(resultRow).join('');
+    return;
+  }
   $('launchList').innerHTML=matching.map((key,i)=>{
     const tool=toolsList[key];
     return '<button class="tile '+(i===choice?'chosen':'')+'" data-launch="'+key+'">'+tool.glyph+'<span>'+tool.label+'</span></button>';
@@ -144,10 +197,23 @@ function renderHome() {
 }
 function selectChoice(i) {
   choice=i;
-  all('.tile').forEach((b,n)=>b.classList.toggle('chosen',i===n));
+  const tiles=all('.tile',$('launchList'));
+  tiles.forEach((b,n)=>b.classList.toggle('chosen',i===n));
+  if(webMatches.size) tiles[i]?.scrollIntoView({block:'nearest'});
 }
 async function launch(key) {
   if(!key) return;
+  if(key==='navigation') return openPreferences('navigation');
+  if(webMatches.has(key)) {
+    if(openingLink) return;
+    const {keyword,query}=webMatches.get(key);
+    openingLink=true;
+    const frame=revision;
+    const res=await call('navigation.open',{keyword,query});
+    openingLink=false;
+    if(!res.ok&&frame===revision) notify(res.error||'无法打开网页');
+    return;
+  }
   if(key==='settings') return $('settings').click();
   if(key==='clear') {
     const minutes=Number(cmdInput.value.trim().split(/\s+/)[1])||0;
@@ -170,12 +236,16 @@ $('launchList').onmousemove=e=>{
 cmdInput.oninput=()=>{choice=0;payload=null;renderHome();};
 cmdInput.onpaste=e=>{
   const text=e.clipboardData.getData('text/plain');
+  const proposed=cmdInput.value.slice(0,cmdInput.selectionStart)+text+cmdInput.value.slice(cmdInput.selectionEnd);
+  const {keyword}=navigationInput(proposed);
+  if(!/[\r\n]/.test(proposed)&&navigationLinks.some(item=>item.keyword===keyword)) return;
   if(!text||/^(json|diff|code|clip|文本对比|文本代码对比|剪贴板)$/i.test(text.trim()))return;
   e.preventDefault(); payload=text; choice=0; cmdInput.value=text.slice(0,160).replace(/\s+/g,' '); renderHome();
 };
 cmdInput.onkeydown=e=>{
   if(e.isComposing) return;
-  if(e.key==='Enter') { e.preventDefault(); launch(matching[choice]); }
+  if(e.key==='Enter') { e.preventDefault(); if(!e.repeat) launch(matching[choice]); }
+  if(webMatches.size&&['ArrowLeft','ArrowRight'].includes(e.key)) return;
   const dx=['ArrowRight','ArrowDown','Tab'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0;
   if(dx&&matching.length) { e.preventDefault();selectChoice((choice+dx+matching.length)%matching.length); }
 };

@@ -1,5 +1,6 @@
 window.trioShow=async (name,staging=false)=>{
-  if(name==='settings'||name==='about'||name==='clipboard') {
+  ++clipSession;
+  if(name==='settings'||name==='about'||name==='clipboard'||name==='navigation') {
     await openPreferences(name);
   } else {
     if($('modal').open) $('modal').close();
@@ -51,6 +52,8 @@ async function start() {
   state=await call('state');
   if(!success(state)) return;
   statusUpdate();
+  const links=await call('navigation.list');
+  if(links.ok) setNavigationLinks(links.links);
   await changeTab('home');
   await call('ready');
   if(state.test) await smoke();

@@ -1,4 +1,5 @@
 #import "Clipboard.h"
+#import "Paste.h"
 #import <WebKit/WebKit.h>
 #import <Carbon/Carbon.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -54,6 +55,7 @@ static NSDictionary *core(NSDictionary *req) {
 @property NSPasteboard *board;
 @property NSRunningApplication *target;
 @property NSString *html, *testDir, *pending, *clipError;
+@property NSString *testNavigationURL;
 
 @property NSUserDefaults *prefs;
 @property dispatch_queue_t historyQueue, engineQueue;
@@ -102,6 +104,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     }
 }
 - (void)settings:(id)sender { [self show:@"settings"]; }
+- (void)navigationSettings:(id)sender { [self show:@"navigation"]; }
 - (void)clipboardSettings:(id)sender { [self show:@"clipboard"]; }
 - (void)about:(id)sender { [self show:@"about"]; }
 - (void)togglePanel:(id)sender {
@@ -149,6 +152,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Trio"];
     [menu addItemWithTitle:@"关于 Trio" action:@selector(about:) keyEquivalent:@""].target=self;
     [menu addItemWithTitle:@"设置…" action:@selector(settings:) keyEquivalent:@","].target=self;
+    [menu addItemWithTitle:@"快速导航…" action:@selector(navigationSettings:) keyEquivalent:@""].target=self;
     [menu addItemWithTitle:@"剪贴板保留期限…" action:@selector(clipboardSettings:) keyEquivalent:@""].target=self;
     [menu addItem:NSMenuItem.separatorItem];
     self.toolItems=[NSMutableArray array];
@@ -254,7 +258,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     BOOL staging = !self.window.visible || NSApp.hidden || self.window.alphaValue < 1;
     if (staging) self.window.alphaValue = 0;
     // The web view sizes the preferences overlay asynchronously.
-    if ([@[@"settings",@"about",@"clipboard"] containsObject:tab]) self.dismissOnBlur = NO;
+    if ([@[@"settings",@"about",@"clipboard",@"navigation"] containsObject:tab]) self.dismissOnBlur = NO;
     else [self resizePanel:tab];
     if (!self.testDir.length) [NSApp activateIgnoringOtherApps:YES];
     [self.window makeKeyAndOrderFront:nil];
@@ -276,11 +280,14 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
         [self.view evaluateJavaScript:@"window.trioChanged()" completionHandler:nil];
 }
 
-- (NSDictionary *)databaseRequest {
+- (NSString *)supportDirectory {
     NSURL *folder = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
                                                          inDomains:NSUserDomainMask].firstObject;
     if (self.testDir.length) folder = [NSURL fileURLWithPath:self.testDir];
-    return @{@"cmd":@"internal.open", @"path":[folder.path stringByAppendingPathComponent:@"Trio"] ?: @""};
+    return [folder.path stringByAppendingPathComponent:@"Trio"] ?: @"";
+}
+- (NSDictionary *)databaseRequest {
+    return @{@"cmd":@"internal.open", @"path":[self supportDirectory]};
 }
 - (void)purgeExpired {
     if (!self.disk) return;
@@ -390,6 +397,55 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     [web loadHTMLString:self.html baseURL:nil];
 }
 
+// A hidden WebKit toast is invisible. Give a short, non-activating hint if
+// macOS couldn't restore the destination before the deadline.
+- (void)showCopyHint {
+    self.status.length = NSVariableStatusItemLength;
+    self.status.button.imagePosition = NSImageLeft;
+    self.status.button.title = @" 已复制，按 ⌘V 粘贴";
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(clearCopyHint) object:nil];
+    [self performSelector:@selector(clearCopyHint) withObject:nil afterDelay:3];
+}
+- (void)clearCopyHint {
+    self.status.button.title = @"";
+    self.status.button.imagePosition = NSImageOnly;
+    self.status.length = NSSquareStatusItemLength;
+}
+
+- (void)waitForPasteTarget:(NSRunningApplication *)target ticket:(NSUInteger)ticket
+                    change:(NSInteger)expected deadline:(NSTimeInterval)deadline
+                    stable:(BOOL)stable reply:(Reply)reply {
+    NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+    BOOL current = ticket == self.presentation && !self.window.visible && self.board.changeCount == expected;
+    BOOL ready = [front isEqual:target] && target.active;
+    BOOL switched = front && ![front isEqual:target] && ![front isEqual:NSRunningApplication.currentApplication];
+    BOOL expired = NSProcessInfo.processInfo.systemUptime >= deadline;
+    PasteAction action = pasteAction(current && !target.terminated, ready, switched, stable, expired);
+    if (action == PasteWait) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 25*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            [self waitForPasteTarget:target ticket:ticket change:expected deadline:deadline stable:ready reply:reply];
+        });
+        return;
+    }
+    BOOL posted = NO;
+    if (action == PasteSend && AXIsProcessTrusted()) {
+        CGEventRef down = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,true);
+        CGEventRef up = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,false);
+        if (down && up && self.board.changeCount == expected && target.active &&
+            [NSWorkspace.sharedWorkspace.frontmostApplication isEqual:target]) {
+            CGEventSetFlags(down,kCGEventFlagMaskCommand);
+            CGEventSetFlags(up,kCGEventFlagMaskCommand);
+            CGEventPostToPid(target.processIdentifier,down);
+            CGEventPostToPid(target.processIdentifier,up);
+            posted = YES;
+        }
+        if (down) CFRelease(down);
+        if (up) CFRelease(up);
+    }
+    if (!posted && current && self.board.changeCount == expected) [self showCopyHint];
+    reply(@{@"ok":@YES,@"result":posted ? @"posted" : @"cancelled"},nil);
+}
+
 - (void)useItem:(NSDictionary *)item urls:(NSArray<NSURL *> *)urls paste:(BOOL)paste reply:(Reply)reply {
     BOOL written;
     if ([item[@"kind"] isEqual:@"files"]) {
@@ -411,26 +467,63 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
             [self notifyPage];
         });
     });
-    if (!paste || self.testDir.length) { reply(@{@"ok":@YES},nil); return; }
+    if (!paste) { reply(@{@"ok":@YES,@"result":@"copied"},nil); return; }
+    // The isolated harness exercises the actual untrusted path, never real key events.
+    if (self.testDir.length || !AXIsProcessTrusted()) {
+        reply(@{@"ok":@YES,@"result":@"permission"},nil);
+        return;
+    }
     NSRunningApplication *target = self.target;
-    BOOL allowed = NSApp.active && AXIsProcessTrusted() && target && !target.terminated;
-    reply(@{@"ok":@YES,@"manual":@(!allowed)},nil);
-    if (!allowed) return;
-    [self hidePanel:nil];
-    [target activateWithOptions:0];
+    if (!NSApp.active || !target || target.terminated) {
+        reply(@{@"ok":@YES,@"result":@"noTarget"},nil);
+        return;
+    }
     NSInteger expected = self.changeCount;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 180*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        if (!target.active || self.board.changeCount != expected) return;
-        CGEventRef down = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,true);
-        CGEventRef up = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,false);
-        if (down && up) {
-            CGEventSetFlags(down,kCGEventFlagMaskCommand);
-            CGEventSetFlags(up,kCGEventFlagMaskCommand);
-            CGEventPostToPid(target.processIdentifier,down);
-            CGEventPostToPid(target.processIdentifier,up);
-        }
-        if (down) CFRelease(down);
-        if (up) CFRelease(up);
+    [self hidePanel:nil];
+    // hide: can itself restore focus. Never pull focus away from a third app.
+    NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+    if (!front || [front isEqual:NSRunningApplication.currentApplication]) [target activateWithOptions:0];
+    [self waitForPasteTarget:target ticket:self.presentation change:expected
+                    deadline:NSProcessInfo.processInfo.systemUptime + 0.8 stable:NO reply:reply];
+}
+
+// Only a saved keyword can open a browser. The view cannot choose a file path
+// or pass an arbitrary URL to the system's application launcher.
+- (void)navigationRequest:(NSDictionary *)req reply:(Reply)reply {
+    NSDictionary *actions = @{@"navigation.list":@"list", @"navigation.save":@"save",
+                              @"navigation.delete":@"delete", @"navigation.open":@"resolve"};
+    NSString *action = actions[req[@"cmd"]];
+    NSString *dir = [self supportDirectory];
+    if (!action || !dir.length) { reply(failure(@"无法访问快速导航"),nil); return; }
+    NSMutableDictionary *request = [req mutableCopy];
+    request[@"cmd"] = [@"internal.navigation." stringByAppendingString:action];
+    request[@"dir"] = dir;
+    NSUInteger ticket = self.presentation;
+    dispatch_async(self.engineQueue, ^{
+        NSDictionary *result = core(request);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (![action isEqual:@"resolve"] || ![result[@"ok"] boolValue]) {
+                reply(result,nil); return;
+            }
+            NSURLComponents *parts = [NSURLComponents componentsWithString:result[@"url"]];
+            NSURL *url = parts.URL;
+            if (!url || ![@[@"http",@"https"] containsObject:url.scheme.lowercaseString] ||
+                !url.host.length || parts.user || parts.password) {
+                reply(failure(@"网址无效，请检查快速导航设置"),nil); return;
+            }
+            if (self.testDir.length) {
+                self.testNavigationURL = url.absoluteString;
+                reply(@{@"ok":@YES},nil); return;
+            }
+            if (ticket != self.presentation || !self.window.keyWindow || !self.dismissOnBlur) {
+                reply(failure(@"选框已关闭，未打开网页"),nil); return;
+            }
+            if (![NSWorkspace.sharedWorkspace openURL:url]) {
+                reply(failure(@"无法打开网页，请检查默认浏览器"),nil); return;
+            }
+            [self hidePanel:nil];
+            reply(@{@"ok":@YES},nil);
+        });
     });
 }
 
@@ -450,6 +543,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
         if (pending) [self show:pending];
         reply(ok,nil);
     } else if ([cmd isEqual:@"state"]) reply([self state],nil);
+    else if ([cmd hasPrefix:@"navigation."]) [self navigationRequest:req reply:reply];
     else if ([cmd isEqual:@"size"]) {
         NSString *tab = req[@"tab"];
         if (![@[@"home",@"json",@"diff",@"clip",@"preferences"] containsObject:tab]) { reply(failure(@"无效页面"),nil); return; }
@@ -522,6 +616,8 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     } else if ([cmd isEqual:@"use"]) {
         NSDictionary *get = @{@"cmd":@"history.get",@"id":req[@"id"] ?: @0};
         NSRunningApplication *destination = self.target;
+        NSUInteger ticket = self.presentation;
+        BOOL paste = [req[@"paste"] boolValue];
         NSInteger before = self.board.changeCount;
         dispatch_async(self.historyQueue, ^{
             NSDictionary *result = core(get);
@@ -530,13 +626,15 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
             NSArray<NSURL *> *urls = files ? restoreURLs(item[@"content"]) : nil;
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!result[@"item"]) { reply(result,nil); return; }
-                if (files && self.board.changeCount != before) {
-                    reply(failure(@"剪贴板已更新，请重新选择文件记录"),nil); return;
+                if (self.board.changeCount != before) {
+                    reply(failure(@"剪贴板已更新，请重新选择记录"),nil); return;
                 }
-                if ([req[@"paste"] boolValue] && destination != self.target) {
+                if (paste && (ticket != self.presentation || !self.window.visible ||
+                    (!self.testDir.length && (!NSApp.active || !self.window.keyWindow)) ||
+                    (destination != self.target && ![destination isEqual:self.target]))) {
                     reply(failure(@"前台应用已切换，请重新选择记录"),nil); return;
                 }
-                [self useItem:item urls:urls paste:[req[@"paste"] boolValue] reply:reply];
+                [self useItem:item urls:urls paste:paste reply:reply];
             });
         });
     } else if (self.testDir.length && [cmd hasPrefix:@"test."]) {
@@ -561,6 +659,8 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
                           representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
             reply(@{@"ok":@([png writeToFile:file atomically:YES])},nil);
         }];
+    } else if ([cmd isEqual:@"test.lastNavigation"]) {
+        reply(@{@"ok":@YES,@"url":self.testNavigationURL ?: @""},nil);
     } else if ([cmd isEqual:@"test.summon"]) {
         [self orderPanelOut];
         [self invokeShortcut:[req[@"clip"] boolValue] ? 2 : 3];

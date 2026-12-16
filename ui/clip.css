@@ -96,6 +96,7 @@
   background:none;
 }
 #clip .entry.chosen kbd {color:white;opacity:1!important}
+#clip .entry.chosen kbd:hover {background:#fff2;border-radius:4px}
 #clip .entry kbd:empty {display:none}
 #clip #preview {
   position:relative;
@@ -186,12 +187,12 @@
   font-size:11px;
 }
 #clip #clipTools {margin-left:auto}
+#clip #pasteAccess {color:#91e6e9;margin-right:3px}
 #clip #filters button {padding-inline:4px}
 #clip #retention {margin-right:6px;white-space:nowrap}
 #clip #count {position:absolute;left:50%;transform:translateX(-50%);color:#d6d6d6;font-weight:500;white-space:nowrap}
 #clip #clipTools,#clip #filters,#clip #clipHome {transition:opacity .12s}
 #clip #clipBar:not(:hover):not(:focus-within) :is(#filters,#clipTools,#clipHome) {opacity:.86}
-#clip #clipBar:not(:hover):not(:focus-within) #retention {visibility:hidden}
 #clip #welcome {width:100%;font-size:12px}
 #clip .empty {
   display:flex;

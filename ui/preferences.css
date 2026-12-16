@@ -156,6 +156,36 @@
 #preferences .prefMini .ico {height:14px; width:14px}
 #preferences .prefPrivacy {min-height:48px; gap:14px; padding:5px 0}
 #preferences .prefPrivacy small {margin-top:1px}
+/* Fit all three sections into the existing 620 × 520 settings window. */
+#preferences.prefGeneral {padding-bottom:9px}
+#preferences.prefGeneral .prefHeading {padding-block:9px 5px}
+#preferences.prefGeneral .prefKey {min-height:33px}
+#preferences.prefGeneral .prefPrivacy {min-height:44px; padding-block:3px}
+#modal #preferences #prefNav {
+  margin-top:10px;
+  width:100%;
+  height:52px;
+  padding:0 12px;
+  gap:6px;
+  border-radius:11px;
+  background:var(--p-card);
+  text-align:left;
+  font-size:13px;
+  line-height:1.35;
+  white-space:normal;
+}
+#modal #preferences #prefNav:hover {background:var(--p-tint)}
+#prefNav .prefMark {background:linear-gradient(145deg,#21b6b4,#037c9e)}
+#prefNav b {font-weight:600}
+#prefNav #navAction {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  color:var(--p-accent);
+  font-size:12px;
+  white-space:nowrap;
+}
+#prefNav #navAction .ico {width:14px; height:14px}
 #modal #preferences [role=switch] {
   height:19px;
   width:32px;
@@ -235,6 +265,49 @@
 #modal #preferences #prefViewer {padding:0; color:var(--p-secondary)}
 #modal #preferences #prefViewer:hover kbd {color:var(--p-accent); background:var(--p-tint)}
 #preferences.prefHistory .prefInfo {padding:10px 3px 0; line-height:1.45; font-size:11.5px; margin-top:auto}
+#preferences.prefNavigation .prefHeading {padding-block:16px 10px}
+#preferences.prefNavigation code {color:var(--p-ink); font-family:var(--mono)}
+#preferences .navRow {min-height:54px; gap:11px}
+#preferences .navRow kbd {
+  color:var(--p-accent);
+  background:var(--p-tint);
+  width:76px;
+  flex:none;
+  font-family:var(--mono);
+}
+#preferences .navRow :is(kbd,.fill,small) {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#preferences .navRow small {margin-top:2px}
+#modal #preferences .navRow .prefMini:hover {color:var(--p-error)}
+#preferences .navEmpty {text-align:center; padding:42px 8px}
+#preferences .navEmpty .ico {width:28px; height:28px; margin:0 auto 12px; color:var(--p-accent)}
+#preferences .navEmpty small {margin-top:6px}
+#navForm .prefRow {min-height:46px; gap:12px; justify-content:space-between}
+#navForm input {
+  width:calc(100% - 66px);
+  height:28px;
+  padding:0 8px;
+  border:1px solid var(--p-line);
+  border-radius:6px;
+  background:var(--p-bg);
+  color:var(--p-ink);
+  caret-color:var(--p-accent);
+  -webkit-user-select:text;
+}
+#navForm input::placeholder {color:var(--p-secondary)}
+#navForm input:focus {outline:2px solid var(--p-accent); outline-offset:0}
+#preferences #navError {color:var(--p-error); overflow-wrap:anywhere; padding:8px 3px 0}
+#preferences #navError:empty {display:none}
+#preferences .navPrompt {padding:22px 3px 0; overflow-wrap:anywhere; line-height:1.7}
+#modal #preferences.prefNavigation .actions button {min-width:70px}
+#modal #preferences .navPrimary,
+#modal #preferences button.navPrimary:hover:enabled {color:white; background:#126dcc}
+#modal #preferences #navConfirmDelete {color:white; background:#c73542}
+#modal #preferences :is(.navPrimary,#navConfirmDelete):hover:enabled {filter:brightness(.93)}
 @media(prefers-color-scheme:dark) {
   #preferences.prefHistory select {color-scheme:dark}
   #modal:has(#preferences) {

@@ -39,6 +39,17 @@ async function smoke() {
   ensure(await until(()=>$('modal').open&&innerHeight>400),'settings panel');
   ensure(state.hotkeys.length===4 && $('prefRecord3').textContent==='⌃⌥Space','default combinations');
   await snapshot('Settings');
+  const nav=$('prefNav'), panel=$('panel').getBoundingClientRect();
+  const keys=$('prefRecord3').closest('.prefGroup').getBoundingClientRect();
+  const entry=nav.getBoundingClientRect(), privacy=$('prefPrivacy').getBoundingClientRect();
+  ensure(nav.matches('button:not(.prefLink)')&&Math.abs(entry.width-keys.width)<keys.width*0.06,
+    'navigation is a full-width settings button');
+  ensure(keys.bottom<=entry.top&&entry.bottom<=privacy.top,'navigation sits between shortcuts and privacy');
+  ensure(innerWidth===620&&innerHeight===520&&$('panel').scrollTop===0&&
+    [nav,$('grant').closest('.prefRow'),$('quit')].every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.height>0&&r.top>=panel.top&&r.bottom<=panel.bottom;
+    }),'navigation, permission row and quit fit the default settings window without scrolling');
   const capture=async (index,code,mods)=>{
     $('prefRecord'+index).click();
     ensure($('prefRecord'+index).getAttribute('aria-pressed')==='true','capture started');
@@ -82,6 +93,7 @@ async function smoke() {
   ensure(await until(()=>state.imageDays===30),'confirm shortening');
   $('closeModal').click();
   ensure(await until(()=>innerHeight===176),'settings back');
+  await testNavigation();
   cmdInput.value='clear 5';cmdInput.dispatchEvent(new Event('input'));
   ensure(matching.length===1&&matching[0]==='clear','clear keyword');
   key('Enter');
@@ -155,6 +167,18 @@ async function smoke() {
   DiffUI.set('left','');DiffUI.set('right','');
   await window.trioShow('clip');
   await checkBlur(true,'clipboard');
+  const checkAccessHint=async copied=>{
+    ensure(await until(()=>$('modal').open&&!!$('allowPaste')),'show paste permission guidance');
+    ensure($('dialogTitle').textContent.includes('已复制')===copied,'distinguish copy from setup');
+    $('closeModal').click();
+    query.focus();
+  };
+  ensure(!$('pasteAccess').hidden&&$('retention').hidden,'untrusted clipboard has visible setup');
+  $('pasteAccess').click();
+  await checkAccessHint(false);
+  state.trusted=true; statusUpdate();
+  ensure($('pasteAccess').hidden&&!$('retention').hidden,'authorized clipboard shows paste shortcut');
+  await refreshState();
   await call('test.clip',{content:'disabled'});
   ensure((await call('history.list')).total===0,'disabled capture');
   await configure('record',true);
@@ -198,13 +222,17 @@ async function smoke() {
   $('filters').querySelector('[data-filter="all"]').click();
   await pendingList;
   await useAfterSearch(1);
+  await snapshot('PasteAccess');
+  await checkAccessHint(true);
   ensure((await call('read')).content===samples[4],'second shortcut uses latest');
   query.value='萧山'; query.dispatchEvent(new Event('input'));
   ensure(!selected&&!items.length,'clear stale selection before search');
   await useAfterSearch();
+  await checkAccessHint(true);
   ensure((await call('read')).content===samples[0],'immediate use waits for search');
   query.value='example.org'; query.dispatchEvent(new Event('input'));
-  key('1',{metaKey:true}); await sleep(100);
+  key('1',{metaKey:true});
+  await checkAccessHint(true);
   ensure((await call('read')).content===samples[2],'numbered shortcut waits for search');
   await configure('record',false);
   ensure((await call('test.reopen')).ok && (await call('history.list')).total===6,'pausing keeps history');
@@ -213,8 +241,23 @@ async function smoke() {
   ensure(items.length===2 && currentItem.content===samples[0],'search sorted by last use');
   key('ArrowDown');await sleep(70);
   ensure(selected===items[1].id,'keyboard selection');
+  ensure((await call('read')).content===samples[2],'navigation does not take over clipboard');
+  const interrupted=useAfterSearch();
+  window.dispatchEvent(new Event('blur'));
+  await interrupted;
+  ensure((await call('read')).content===samples[2]&&!$('modal').open,'blur cancels pending selection');
+  key('Enter');
+  await checkAccessHint(true);
+  ensure((await call('read')).content===samples[3],'Return copies selected text without permission');
+  const first=$('clipRow'+items[0].id);
+  first.click();
+  ensure((await call('read')).content===samples[3]&&!$('modal').open,'single click previews');
+  first.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+  await checkAccessHint(true);
+  ensure((await call('read')).content===samples[0],'double click uses the clicked item');
+  await selectItem(items[1].id);
   await use(selected,false);
-  ensure((await call('read')).content===samples[3],'restore clipboard');
+  ensure((await call('read')).content===samples[3]&&!$('modal').open,'copy only never prompts');
   document.querySelector('[data-to=left]').click();
   ensure(await until(()=>tab==='diff'&&DiffUI.get('left')===samples[3]),'send to diff');
   await window.trioShow('clip');
@@ -267,6 +310,13 @@ async function smoke() {
     (await call('read')).content==='do not replace this','missing source cannot destroy clipboard');
   await window.trioShow('clip');
   await use(filesId,true);
+  await checkAccessHint(true);
+  await selectItem(filesId);
+  $('clipRow'+filesId).querySelector('kbd').click();
+  ensure(await until(()=>$('modal').open&&!!$('manualCopy')),'inline Return action uses selected row');
+  $('manualCopy').click();
+  ensure(await until(async()=>!(await call('test.visibility')).visible),'explicit manual copy dismisses panel');
+  await summon(true);
   await mutate('clear');
   ensure((await call('test.files',{verify:true})).ok,'clearing history preserves original files and clipboard');
   ensure(items.length===1&&items[0].pinned,'clear preserves pins');
@@ -275,4 +325,90 @@ async function smoke() {
   await configure('record',false);
   await snapshot('Welcome');
   await call('test.done',{ok:true,message:checks+' checks passed'});
+
+  async function testNavigation() {
+    const input=text=>{
+      cmdInput.focus();
+      cmdInput.value=text;
+      cmdInput.dispatchEvent(new Event('input'));
+    };
+    const pasted=text=>{
+      let intercepted=false;
+      cmdInput.onpaste({clipboardData:{getData:()=>text},preventDefault:()=>intercepted=true});
+      return intercepted;
+    };
+    const lastURL=async()=>(await call('test.lastNavigation')).url;
+    const saved=async()=>until(()=>!!$('navEdit0')&&!$('navForm'));
+    const base='https://example.org/#/trips?id=';
+    input('nav');key('Enter');
+    ensure(await until(()=>!!$('navAdd')&&innerHeight===520),'nav opens settings');
+    ensure(!$('navEdit0')&&$('navList').querySelector('.navEmpty'),'empty navigation list');
+    $('navAdd').click();
+    $('navKeyword').value='JSON';
+    $('navTitle').value='行程查询';
+    $('navUrl').value=base+'{query}';
+    $('navSave').click();
+    ensure(await until(()=>$('navError')?.textContent&&$('navTitle')?.value==='行程查询'),'reserved keyword retains edit');
+    $('navKeyword').value='CX';
+    $('navSave').click();
+    ensure(await saved()&&navigationLinks[0].keyword==='cx','save and reflect keyword');
+    $('navAdd').click();
+    $('navKeyword').value='docs';
+    $('navTitle').value='项目文档';
+    $('navUrl').value='https://example.org/docs';
+    $('navSave').click();
+    ensure(await until(()=>!!$('navEdit1')),'save fixed URL');
+    $('navEdit0').click();
+    ensure($('navUrl').value===base+'{query}','preserve fragment template');
+    $('navKeyword').value='go';
+    await snapshot('NavigationForm');
+    $('navSave').click();
+    ensure(await saved()&&navigationLinks[0].keyword==='go','rename keyword');
+    await snapshot('NavigationSettings');
+    $('closeModal').click();
+    ensure(await until(()=>innerHeight===176),'back from navigation');
+    input('GO');
+    ensure(matching.length===1&&matching[0]==='web:go'&&$('launchList').textContent.includes('行程查询'),'exact result');
+    input('go');
+    await snapshot('Navigation');
+    ensure(await lastURL()==='','typing never opens a browser');
+    key('Enter');
+    ensure(await until(async()=>await lastURL()===base),'empty parameter still opens a page');
+    input('go ');
+    ensure(!pasted('A&中 B'),'pasting a query does not enter comparison mode');
+    input('go A&中 B#');
+    key('Enter',{isComposing:true});
+    ensure(await lastURL()===base,'composition confirmation is not launch');
+    key('Enter');
+    ensure(await until(async()=>await lastURL()===base+'A%26%E4%B8%AD%20B%23'),'case, UTF-8 and fragment escaping');
+    input('文档');
+    $('launchList').querySelector('.webResult').click();
+    ensure(await until(async()=>await lastURL()==='https://example.org/docs'),'title search and click');
+    ensure(!(await call('navigation.open',{keyword:'missing',url:base})).ok&&await lastURL()==='https://example.org/docs','only saved links can be opened');
+    input('d');
+    ensure(webMatches.has('web:docs')&&matching.includes('diff'),'show a mix of links and tools');
+    key('ArrowDown');
+    ensure(choice===1,'keyboard selects the next result');
+    input('diff');
+    ensure(matching[0]==='diff','built-in command retains priority');
+    input('go');$('manageLinks').click();
+    ensure(await until(()=>!!$('navDelete0')),'manage links from results');
+    $('navDelete0').click();$('navCancel').click();
+    ensure(!!$('navEdit1'),'cancel deletion');
+    for(const remaining of [1,0]) {
+      $('navDelete0').click();$('navConfirmDelete').click();
+      ensure(await until(()=>!!$('navAdd')&&navigationLinks.length===remaining),'confirm deletion');
+    }
+    $('prefSettings').click();
+    ensure(await until(()=>!!$('prefNav')),'return to general settings');
+    $('prefNav').click();
+    ensure(await until(()=>!!$('navList')&&!$('navEdit0')),'settings entry reloads saved list');
+    $('closeModal').click();
+    ensure(await until(()=>innerHeight===176),'return to tools');
+    input('go');
+    ensure(!webMatches.size,'deleted keyword disappears');
+    input('');
+    ensure(pasted('{"key":1}')&&matching[0]==='json','JSON paste retained');
+    input('');
+  }
 }

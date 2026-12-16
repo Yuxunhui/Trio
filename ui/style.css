@@ -22,6 +22,9 @@ body{margin:0;display:flex;flex-direction:column;height:100vh;overflow:hidden;ba
 #command::placeholder{color:#818181}
 .trioGlyph{width:36px;height:36px;border-radius:50%;background:#232325;color:white;padding:4px;margin-right:-2px}
 #recents{display:block;font-size:14px;line-height:20px;margin:4px 0}
+.launchHeading{display:flex;justify-content:space-between;align-items:center}
+#manageLinks{color:#2369bf;font-size:12px;margin-right:6px}
+#manageLinks:hover{text-decoration:underline}
 #launchList{display:flex;align-items:flex-start}
 #launchList small{font-size:13px;color:#666;margin:8px 0}
 .tile{width:86px;height:86px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 10px;border-radius:5px;font-size:12px;line-height:16px}
@@ -34,6 +37,23 @@ body{margin:0;display:flex;flex-direction:column;height:100vh;overflow:hidden;ba
 .slogo{background:linear-gradient(#383838,#070707);border-radius:50%}
 .clogo{background:linear-gradient(140deg,#9780fe,#5945d9);border-radius:22%}
 .slogo .ico,.clogo .ico{width:23px;height:23px}
+.webLogo{display:grid;place-items:center;width:32px;height:32px;flex:none;color:white;border-radius:8px;background:linear-gradient(140deg,#39b8dd,#2363d5)}
+.webLogo .ico{width:21px;height:21px}
+#launchList.webResults{display:block;max-height:86px;overflow-y:auto;overscroll-behavior:contain}
+.tile.webResult{width:100%;height:43px;flex-direction:row;text-align:left;gap:11px;padding:5px 12px;border-radius:7px}
+.tile.webResult:only-child{height:70px;padding:10px 15px;gap:14px}
+.tile.webResult:only-child .webLogo{width:42px;height:42px;border-radius:11px}
+.tile.webResult:only-child .webLogo .ico{width:25px;height:25px}
+.webResult.chosen{background:#dae8fa}
+.webResult span{max-width:none}
+.webResult .webLabel{flex:1;min-width:0}
+.webLabel strong,#launchList .webLabel small{display:block;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.webLabel strong{font:540 14px/18px -apple-system,"PingFang SC"}
+.webResult:only-child strong{font-size:17px;line-height:24px}
+#launchList .webLabel small{font-size:11.5px;color:#526178}
+.webResult kbd{max-width:25%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px Menlo,sans-serif;color:#334965;border-radius:5px;background:#ffffffbf;padding:2px 7px}
+.webResult .webOpen{font-size:12px;color:#1f579d;visibility:hidden}
+.webResult.chosen .webOpen{visibility:visible}
 #pluginHeader{height:56px;display:flex;align-items:center;padding:0 10px 0 12px;flex:none}
 .crumb{display:flex;align-items:center;height:32px;border-radius:18px;overflow:hidden;background:#00000014;padding:0 5px 0 8px;font-size:16px}
 #pluginIcon i{width:18px;height:18px;font-size:5px}
