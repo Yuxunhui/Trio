@@ -36,9 +36,9 @@ function statusUpdate() {
   const days=n=>n===0?'暂停':(n??30)+' 天';
   if(state.trusted) manualCopy=false;
   $('pasteAccess').hidden=!!state.trusted;
-  $('pasteAccess').textContent=manualCopy?'回车仅复制 · 检查授权':'开启自动粘贴';
+  $('pasteAccess').textContent=manualCopy?'仅复制 · 检查授权':'开启自动粘贴';
   $('retention').hidden=!state.trusted;
-  $('retention').textContent='↩ 或双击粘贴';
+  $('retention').textContent='单击或 ↩ 粘贴';
   $('retention').title='文字 '+days(state.textDays)+'，图片 '+days(state.imageDays)+'，文件 '+days(state.fileDays);
   $('pasteClip').title=state.trusted?'粘贴到上一个应用 ↩':'复制，自动粘贴需要辅助功能权限';
   $('pasteClip').setAttribute('aria-label',$('pasteClip').title);
@@ -283,7 +283,7 @@ async function chooseClip(i,{hover=false}={}) {
   if(i===-1) {
     selected=0;
     highlightClip();
-    $('content').textContent='按回车查看收藏的片段。\n选中一条历史记录后，按 ⌘P 收藏或取消收藏。';
+    $('content').textContent='单击或按回车查看收藏的片段。\n选中一条历史记录后，按 ⌘P 收藏或取消收藏。';
     return;
   }
   if(!items[i]) await clipPage(Math.floor(i/clipPageSize)*clipPageSize);
@@ -390,16 +390,13 @@ clipList.addEventListener('mousemove',e=>{
   void chooseClip(i,{hover:true});
 });
 clipList.onclick=e=>{
+  // A double-click also generates a second click. Only handle its first press.
+  if(e.button!==0||e.ctrlKey||e.detail>1||pastePending||$('modal').open||!matchedClips) return;
   const el=e.target.closest('.entry[data-id]');
   if(!el) return;
   query.focus();
   if(+el.dataset.id===0) openSnippets();
-  else if(e.target.closest('kbd')&&el.classList.contains('chosen')) use(+el.dataset.id,true);
-  else if(+el.dataset.id!==selected) selectItem(+el.dataset.id);
-};
-clipList.ondblclick=e=>{
-  const el=e.target.closest('.entry[data-id]');
-  if(el&&!e.target.closest('kbd')) use(+el.dataset.id,true);
+  else use(+el.dataset.id,true);
 };
 query.oninput=()=>updateClips(true);
 bindChoices('#filters [data-filter]','filter',key=>{

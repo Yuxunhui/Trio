@@ -5,7 +5,7 @@ window.Prefs = (() => {
   const names=['JSON 编辑器','文本代码对比','剪贴板','工具选框'];
   const symbols=['braces','diff','clip','search'];
   const order=[3,0,1,2];
-  const version='0.6.3';
+  const version='0.6.4';
   const periods=new Map([[1,'24 小时'],[7,'1 周（7 天）'],[30,'1 个月（30 天）'],
     [90,'3 个月（90 天）'],[365,'1 年（365 天）']]);
   const types={textDays:'纯文本',imageDays:'图片',fileDays:'文件列表'};
@@ -106,7 +106,7 @@ window.Prefs = (() => {
       toggle('setRecord','记录剪贴板',state.recording)+'</div>';
   }
   function grantHint() {
-    return state.trusted?'按回车或双击记录即可粘贴。按 ⌘C 只复制。':'自动粘贴需要 macOS 辅助功能权限。未授权时只能复制。';
+    return state.trusted?'单击记录或按回车即可粘贴。按 ⌘C 只复制。':'自动粘贴需要 macOS 辅助功能权限。未授权时只能复制。';
   }
   function grantRow() {
     return '<div class="prefRow prefPrivacy"><div class="fill">粘贴回上一个应用<small id="prefGrantHint">'+grantHint()+
@@ -301,18 +301,18 @@ window.Prefs = (() => {
     $('appLocation').textContent=res.appPath;
     $('accessCheck').textContent='上次检测 '+new Date().toTimeString().slice(0,8);
     $('accessTitle').textContent=res.trusted?'已获得发送粘贴按键的权限':res.accessibility?'辅助功能已开启，按键权限尚未生效':'尚未获得自动粘贴权限';
-    $('accessHint').textContent=res.trusted?'现在可以按回车或双击记录粘贴。':'目前只能复制，请按 ⌘V 手动粘贴。';
+    $('accessHint').textContent=res.trusted?'现在可以单击记录或按回车粘贴。':'目前只能复制，请按 ⌘V 手动粘贴。';
     $('accessHeading').textContent=res.trusted?'使用与排查':'开启辅助功能';
     $('accessSteps').hidden=false;
     $('accessRetry').textContent=res.trusted?
-      '悬停或单击只预览。请切回输入框再唤起剪贴板。如仍无效，可保存编辑内容后重启 Trio。':
+      '悬停只预览。请切回输入框再唤起剪贴板并单击记录。如仍无效，可保存编辑内容后重启 Trio。':
       res.accessibility?'已检测到辅助功能授权。请保存编辑内容，重启 Trio 让按键权限生效。':
       '移除列表中的旧 Trio，重新添加当前应用。若仍无效，请保存编辑内容后重启 Trio。';
     $('accessRestart').classList.toggle('navPrimary',res.accessibility&&!res.trusted);
     $('accessGrant').classList.toggle('navPrimary',!res.accessibility&&!res.trusted);
     $('accessGrant').classList.toggle('prefButton',res.accessibility||res.trusted);
     const key=state.hotkeys[2];
-    const shortcut=key.active?'按 '+key.label:'从菜单栏';
+    const shortcut=key.active?'按 '+key.label+' ':'从菜单栏';
     $('accessGuide').textContent=res.trusted?
       '请先点回目标应用的输入框，再'+shortcut+'打开剪贴板并重新选择记录。Trio 不会补发之前的粘贴。':
       '开启后会自动检测。确认已生效就可以直接使用，无需重启电脑。';
@@ -421,7 +421,7 @@ window.Prefs = (() => {
     const guides=[
       '粘贴 JSON 后自动排版。输入 .key 或 [0] 筛选内容，按 ⌥C 压缩并复制。',
       '把两个版本分别贴到左右两栏，按 F7 跳到下一处差异。',
-      '悬停或单击预览，回车或双击粘贴。⌘C 只复制，⌘P 收藏。',
+      '悬停预览，单击或回车粘贴。⌘C 只复制，⌘P 收藏。',
       '输入工具名或网页关键词，按回车打开。输入 nav 管理快速导航。'
     ];
     const guide=order.map(i=>{

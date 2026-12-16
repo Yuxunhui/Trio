@@ -1,6 +1,6 @@
 [package]
 name = "trio"
-version = "0.6.3"
+version = "0.6.4"
 edition = "2021"
 description = "A local macOS JSON editor, text comparator and clipboard history"
 publish = false
