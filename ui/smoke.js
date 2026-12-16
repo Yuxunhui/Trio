@@ -50,6 +50,28 @@ async function smoke() {
       const r=el.getBoundingClientRect();
       return r.height>0&&r.top>=panel.top&&r.bottom<=panel.bottom;
     }),'navigation, permission row and quit fit the default settings window without scrolling');
+  $('grant').click();
+  ensure(await until(()=>$('appLocation')?.textContent==='/Applications/Trio.app'),'display running bundle location');
+  await checkBlur(false,'permission setup stays visible when switching to Settings');
+  ensure($('accessTitle').textContent.includes('尚未') && $('accessRetry').textContent.includes('重启 Trio'),'permission guidance');
+  ensure($('accessDone').getBoundingClientRect().bottom<=panel.bottom,'permission controls fit the settings panel');
+  await snapshot('PasteSetup');
+  const restart=await call('restart');
+  ensure(restart.ok&&restart.test&&!restart.restarted,'no relaunch from isolated tests');
+  ensure((await call('grant')).ok && (await call('revealApp')).ok,'no external navigation from isolated tests');
+  await call('test.pasteAccess',{ax:true,post:false});
+  $('refreshAccess').click();
+  ensure(await until(()=>$('accessTitle').textContent.includes('按键权限尚未生效')&&!state.trusted),'AX alone cannot enable paste');
+  ensure($('accessRestart').classList.contains('navPrimary') && $('accessRetry').textContent.includes('重启 Trio'),
+    'emphasize restart when permission is enabled but not effective');
+  await call('test.pasteAccess',{ax:true,post:true});
+  window.dispatchEvent(new Event('focus'));
+  ensure(await until(()=>state.trusted&&$('accessGuide').textContent.includes('输入框')),'recheck on focus and require new selection');
+  await call('test.pasteAccess',{ax:false,post:false});
+  $('refreshAccess').click();
+  ensure(await until(()=>!state.trusted),'revocation takes effect');
+  $('prefSettings').click();
+  ensure(await until(()=>!!$('prefRecord3')),'return from paste setup');
   const capture=async (index,code,mods)=>{
     $('prefRecord'+index).click();
     ensure($('prefRecord'+index).getAttribute('aria-pressed')==='true','capture started');
@@ -174,6 +196,13 @@ async function smoke() {
     query.focus();
   };
   ensure(!$('pasteAccess').hidden&&$('retention').hidden,'untrusted clipboard has visible setup');
+  manualCopy=true;
+  $('pasteAccess').click();
+  $('allowPaste').click();
+  ensure(await until(()=>!!$('accessGrant')&&!manualCopy&&innerHeight===520),'clipboard setup clears manual mode');
+  await checkBlur(false,'clipboard setup keeps permission controls available');
+  $('accessDone').click();
+  ensure(await until(()=>!$('modal').open&&innerHeight===449),'return to clipboard from permission setup');
   $('pasteAccess').click();
   await checkAccessHint(false);
   state.trusted=true; statusUpdate();
@@ -211,8 +240,33 @@ async function smoke() {
   ensure(items.length===6&&currentItem.isJson,'deduplicate and promote');
   await mutate('pin');
   ensure(items[0].pinned,'pin');
-  await selectItem(imageId);
+  const hover=(id,y,buttons=0)=>{
+    const row=$(id===0?'snippets':'clipRow'+id);
+    row.querySelector('.name').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,screenX:70,screenY:y,buttons}));
+    return row;
+  };
+  const beforeHover=(await call('read')).content;
+  query.focus();
+  const imageRow=hover(imageId,131);
+  ensure(imageRow.getAttribute('aria-selected')==='true' && selected===imageId && !imageRow.hasAttribute('title'),
+    'hovering a name highlights its row without an overlapping tooltip');
+  ensure(await until(()=>currentItem?.id===imageId && !!$('content').querySelector('img')),'hover image loads preview');
+  const hoverVersion=previewVersion;
+  hover(imageId,132);
+  hover(items[0].id,106,1);
+  ensure(previewVersion===hoverVersion,'same row and dragging do not reload preview');
   await snapshot('ImagePreview');
+  hover(0,52);
+  ensure(filter==='all' && selected===0 && $('content').textContent.includes('按回车'),'snippets hover does not open the collection');
+  hover(imageId,137);
+  hover(items[0].id,95);
+  ensure(await until(()=>currentItem?.id===items[0].id && $('content').textContent===samples[4]),'last mouse move wins');
+  key('ArrowDown');await pendingList;
+  renderClips(true);
+  hover(items[0].id,95);
+  ensure(currentItem?.id===imageId && selected===imageId,'stationary mouse cannot steal keyboard selection');
+  ensure(document.activeElement===query && (await call('read')).content===beforeHover && !$('modal').open,
+    'hover preserves focus and clipboard');
   ensure((await call('test.reopen')).ok,'history reopen');
   await updateClips(true);
   ensure(items.length===6&&items[0].pinned&&items[1].id===imageId,'image and pin survive reopen');
@@ -268,6 +322,12 @@ async function smoke() {
   await selectItem(items.find(x=>x.title==='行程安排…')?.id);
   ensure(currentItem?.content===itinerary && !!$('snippets'),'multiline title and preview');
   await snapshot('Clipboard');
+  const oldScroll=clipList.scrollTop;
+  clipList.scrollTop=32;
+  const partial=clipList.scrollTop;
+  hover(items[0].id,59);
+  ensure(partial>25 && clipList.scrollTop===partial && selected===items[0].id,'hovering a clipped row does not scroll');
+  clipList.scrollTop=oldScroll;
   await checkBlur(true,'clipboard with history');
   await summon(false);
   await summon(true);
@@ -289,6 +349,9 @@ async function smoke() {
   ensure((await call('test.reopen')).fileDays===7,'file lifetime persisted');
   await updateClips(true);
   ensure(currentItem?.kind==='files' && all('#content .clipFile').length===3 && $('send').hidden,'file list preview');
+  hover(items[1].id,122);
+  hover(items[0].id,94);
+  ensure(await until(()=>currentItem?.kind==='files' && all('#content .clipFile').length===3),'hover file list previews all paths');
   ensure(all('.clipFileName')[1].textContent==='报价 #2 (100%).json','preserve special characters');
   await snapshot('Files');
   $('filters').querySelector('[data-filter="files"]').click();

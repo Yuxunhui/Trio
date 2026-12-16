@@ -11,17 +11,16 @@ window.addEventListener('blur',()=>++clipSession);
 function explainPaste(copied) {
   dialog(copied?'已复制，尚未自动粘贴':'开启自动粘贴',
     '<p>Trio 需要「辅助功能」权限，才能回到原应用替你按 ⌘V。</p>'+
-    '<p>按系统提示为 Trio 开启权限。回到输入框后重新唤起剪贴板，按回车或双击记录即可粘贴。</p>'+
+    '<p>已开启仍无效？请核对授权的 Trio 位置，必要时重启 Trio。</p>'+
     '<div class="actions"><button id="manualCopy">'+(copied?'收起，手动按 ⌘V':'暂不开启')+'</button>'+
-    '<button id="allowPaste" class="primary">前往授权…</button></div>');
+    '<button id="allowPaste" class="primary">检查授权…</button></div>');
   click('manualCopy',()=>{
     $('modal').close();
-    if(copied) { manualCopy=true; call('hide'); }
+    if(copied) { manualCopy=true; statusUpdate(); call('hide'); }
   });
   click('allowPaste',async()=>{
-    $('modal').close();
-    const res=await call('grant');
-    if(success(res)) { state=res; statusUpdate(); }
+    manualCopy=false;
+    await openPreferences('pasteSetup');
   });
 }
 click('pasteAccess',()=>explainPaste(false));
@@ -37,6 +36,7 @@ function statusUpdate() {
   const days=n=>n===0?'暂停':(n??30)+' 天';
   if(state.trusted) manualCopy=false;
   $('pasteAccess').hidden=!!state.trusted;
+  $('pasteAccess').textContent=manualCopy?'回车仅复制 · 检查授权':'开启自动粘贴';
   $('retention').hidden=!state.trusted;
   $('retention').textContent='↩ 或双击粘贴';
   $('retention').title='文字 '+days(state.textDays)+'，图片 '+days(state.imageDays)+'，文件 '+days(state.fileDays);
@@ -103,7 +103,7 @@ function entry(item,row) {
   const shortcut=n<=9?' data-key="⌘'+n+'" style="opacity:'+Math.min(1,(10-n)/5)+'"':'';
   return '<div class="entry" id="'+(item.id===0?'snippets':'clipRow'+item.id)+'" data-id="'+item.id+
     '" role="option" aria-posinset="'+n+'" aria-setsize="'+(matchedClips+Number(hasSnippets()))+
-    '" title="'+escapeHTML(title)+'" style="top:'+row*clipRowHeight+'px">'+glyph+
+    '" aria-description="'+escapeHTML(title)+'" style="top:'+row*clipRowHeight+'px">'+glyph+
     '<span class="name">'+escapeHTML(clipTitle(item))+'</span>'+(item.pinned?icon('pin'):'')+
     '<kbd'+shortcut+'></kbd></div>';
 }
@@ -268,16 +268,18 @@ function filePreview(content) {
   }).join('');
   return paths.length+' 项\n';
 }
-async function chooseClip(i) {
+async function chooseClip(i,{hover=false}={}) {
   const version=++previewVersion;
   clipIndex=i;
   clearPreview();
   selected=null;
-  const top=(i+Number(hasSnippets()))*clipRowHeight;
-  if(top<clipList.scrollTop) clipList.scrollTop=top;
-  else if(top+clipRowHeight>clipList.scrollTop+clipList.clientHeight)
-    clipList.scrollTop=top+clipRowHeight-clipList.clientHeight;
-  renderClips();
+  if(!hover) {
+    const top=(i+Number(hasSnippets()))*clipRowHeight;
+    if(top<clipList.scrollTop) clipList.scrollTop=top;
+    else if(top+clipRowHeight>clipList.scrollTop+clipList.clientHeight)
+      clipList.scrollTop=top+clipRowHeight-clipList.clientHeight;
+    renderClips();
+  }
   if(i===-1) {
     selected=0;
     highlightClip();
@@ -288,6 +290,11 @@ async function chooseClip(i) {
   if(version!==previewVersion||!items[i]) return;
   selected=items[i].id;
   highlightClip();
+  // Skip intermediate rows when the pointer crosses multiple large images.
+  if(hover) {
+    await new Promise(resolve=>setTimeout(resolve,35));
+    if(version!==previewVersion || tab!=='clip') return;
+  }
   const res=await call('history.get',{id:selected});
   if(version!==previewVersion||!success(res)) return;
   const item=currentItem=res.item;
@@ -358,7 +365,7 @@ async function use(id,paste) {
     if(manualCopy) await call('hide');
     else explainPaste(true);
   } else if(res.result==='noTarget') {
-    notify('已复制。未找到原应用，请切回输入框按 ⌘V。',3500);
+    notify('已复制。请切回输入框按 ⌘V，或从输入框重新唤起剪贴板。',4500);
   }
 }
 async function mutate(action,params={}) {
@@ -368,13 +375,27 @@ async function mutate(action,params={}) {
   if(tab==='clip') await updateClips();
 }
 
+// Mouse movement, not mouseover: replacing virtual rows under a stationary
+// pointer must not undo a keyboard selection or scroll the list.
+let lastMouseX, lastMouseY;
+clipList.addEventListener('mousemove',e=>{
+  if(tab!=='clip'||e.buttons||pastePending||$('modal').open||!matchedClips) return;
+  if(e.screenX===lastMouseX && e.screenY===lastMouseY) return;
+  lastMouseX=e.screenX;
+  lastMouseY=e.screenY;
+  const row=e.target.closest('.entry[data-id]');
+  if(!row || +row.dataset.id===selected) return;
+  const i=Number(row.getAttribute('aria-posinset'))-1-Number(hasSnippets());
+  if((i===-1?0:items[i]?.id)!==+row.dataset.id) return;
+  void chooseClip(i,{hover:true});
+});
 clipList.onclick=e=>{
   const el=e.target.closest('.entry[data-id]');
   if(!el) return;
   query.focus();
   if(+el.dataset.id===0) openSnippets();
   else if(e.target.closest('kbd')&&el.classList.contains('chosen')) use(+el.dataset.id,true);
-  else selectItem(+el.dataset.id);
+  else if(+el.dataset.id!==selected) selectItem(+el.dataset.id);
 };
 clipList.ondblclick=e=>{
   const el=e.target.closest('.entry[data-id]');

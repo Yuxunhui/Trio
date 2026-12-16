@@ -234,6 +234,14 @@
 #preferences kbd {min-width:72px; padding:0 7px; line-height:22px; font-size:12px}
 #preferences .prefInfo {display:flex; gap:9px; padding:16px 4px 6px; font-size:12px; line-height:1.65; color:var(--p-secondary)}
 #preferences .prefInfo .ico {flex:none; width:17px; height:17px; margin-top:1px}
+#preferences.prefAccess .prefRow {min-height:60px; padding-block:9px; gap:12px}
+#preferences.prefAccess .prefRow small {margin-top:3px; line-height:1.5}
+#preferences.prefAccess #appLocation {overflow-wrap:anywhere; font-family:var(--mono); -webkit-user-select:text}
+#preferences.prefAccess #accessCheck {font-variant-numeric:tabular-nums}
+#preferences.prefAccess #accessTitle {font-size:13px; font-weight:600}
+#preferences.prefAccess #accessError {padding:0 4px}
+#preferences.prefAccess #accessSteps {flex:none}
+#modal #preferences.prefAccess #accessGrant {height:27px}
 #modal #preferences #prefClipboard {padding-right:5px; color:var(--p-accent)}
 #preferences #prefClipboard .ico, #preferences #prefViewer .ico {width:13px; height:13px}
 #preferences.prefHistory {padding-top:12px; padding-bottom:8px}

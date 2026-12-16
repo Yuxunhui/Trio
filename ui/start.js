@@ -1,6 +1,6 @@
 window.trioShow=async (name,staging=false)=>{
   ++clipSession;
-  if(name==='settings'||name==='about'||name==='clipboard'||name==='navigation') {
+  if(['settings','about','clipboard','navigation','pasteSetup'].includes(name)) {
     await openPreferences(name);
   } else {
     if($('modal').open) $('modal').close();

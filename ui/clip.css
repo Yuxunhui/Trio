@@ -58,7 +58,6 @@
   color:var(--ink);
   font:475 16px/25px -apple-system,"PingFang SC",sans-serif;
 }
-#clip .entry:hover {background:#ffffff0b}
 #clip .entry.chosen {
   color:#fff;
   background:linear-gradient(90deg,#35858a 0%,#34898e 76%,#32858ae6 96%,#32858ab8);

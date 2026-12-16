@@ -5,13 +5,13 @@ window.Prefs = (() => {
   const names=['JSON 编辑器','文本代码对比','剪贴板','工具选框'];
   const symbols=['braces','diff','clip','search'];
   const order=[3,0,1,2];
-  const version='0.6.1';
+  const version='0.6.3';
   const periods=new Map([[1,'24 小时'],[7,'1 周（7 天）'],[30,'1 个月（30 天）'],
     [90,'3 个月（90 天）'],[365,'1 年（365 天）']]);
   const types={textDays:'纯文本',imageDays:'图片',fileDays:'文件列表'};
   const typeId=key=>({textDays:'prefText',imageDays:'prefImage',fileDays:'prefFile'})[key];
   const retained=key=>state[key.replace(/Days$/,'Retention')] || state[key] || (key==='fileDays'?1:30);
-  let pending=null;
+  let pending=null, accessTimer=0, accessTicket=0;
   let page='', waiting=-1, saving=false, generation=0;
 
   const shown=()=>modal.open && !!$('preferences');
@@ -110,7 +110,7 @@ window.Prefs = (() => {
   }
   function grantRow() {
     return '<div class="prefRow prefPrivacy"><div class="fill">粘贴回上一个应用<small id="prefGrantHint">'+grantHint()+
-      '</small></div><button id="grant" class="prefButton" '+(state.trusted?'disabled>已授权':'>前往授权…')+'</button></div>';
+      '</small></div><button id="grant" class="prefButton">'+(state.trusted?'已授权 · 检查':'检查授权…')+'</button></div>';
   }
   function privacy() {
     const summary=Object.keys(types).map(key=>types[key]+(state[key]===1?' 24 小时':state[key]?' '+state[key]+' 天':'已暂停')).join(' · ');
@@ -120,6 +120,7 @@ window.Prefs = (() => {
   }
   function exit() {
     if(!page) return;
+    clearTimeout(accessTimer);
     ++generation;
     page='';
     pending=null;
@@ -241,23 +242,81 @@ window.Prefs = (() => {
       await configure('record',false);
       if(current===generation && shown()) await open(page);
     });
-    click('grant',async()=>{
-      cancel();
-      const res=await call('grant');
-      if(!shown() || !$('grant')) return;
-      if(!res.ok) message(res.error || '无法请求辅助功能权限',true);
-      else await refreshGrant();
-    });
+    click('grant',()=>open('pasteSetup'));
   }
-  async function refreshGrant() {
-    if(!shown() || !$('grant') || pending || saving) return;
-    const res=await call('state');
-    if(!res.ok || !shown() || !$('grant') || pending || saving) return;
+  function pasteSetup() {
+    manualCopy=false;
+    dialog('自动粘贴','<div id="preferences" class="prefAccess">'+
+      '<button id="prefSettings" class="prefLink">返回设置'+icon('right')+'</button>'+
+      '<div class="prefHeading"><b>权限状态</b><small role="status" id="accessCheck"></small></div>'+
+      '<div class="prefGroup"><div class="prefRow">'+mark(2)+
+      '<div class="fill"><b id="accessTitle">正在检查…</b><small id="accessHint"></small></div>'+
+      '<button id="refreshAccess" class="prefButton">重新检测</button></div>'+
+      '<div class="prefRow"><div class="fill">当前运行的 Trio<small id="appLocation"></small></div>'+
+      '<button id="showApp" class="prefButton">在访达中显示</button></div></div>'+
+      '<div id="accessSteps" hidden><div class="prefHeading"><b id="accessHeading">开启辅助功能</b></div>'+
+      '<div class="prefGroup"><div class="prefRow"><div class="fill">系统设置 → 隐私与安全性 → 辅助功能'+
+      '<small>打开 Trio 右侧的开关。找不到 Trio 时，点「＋」添加上方应用。</small></div>'+
+      '<button class="navPrimary" id="accessGrant">打开辅助功能</button></div>'+
+      '<div class="prefRow"><div class="fill">已开启，但仍无法粘贴？'+
+      '<small id="accessRetry"></small></div>'+
+      '<button class="prefButton" id="accessRestart">重启 Trio…</button></div></div></div>'+
+      '<div class="prefInfo">'+icon('shield')+'<div id="accessGuide"></div></div>'+
+      '<small role="alert" id="accessError" class="prefError"></small>'+
+      '<div class="prefBottom"><span>Trio '+version+'</span><button id="accessDone" class="prefButton">完成</button></div></div>');
+    click('prefSettings',()=>open('settings'));
+    click('accessDone',closeForAction);
+    click('refreshAccess',()=>refreshGrant(true));
+    const run=async cmd=>{
+      const current=generation;
+      const res=await call(cmd);
+      if(current!==generation || !shown()) return;
+      $('accessError').textContent=res.ok?'':res.error || '操作未完成，请重试。';
+      if(res.ok && cmd==='grant') refreshGrant();
+    };
+    click('accessGrant',()=>run('grant'));
+    click('showApp',()=>run('revealApp'));
+    click('accessRestart',()=>run('restart'));
+    return refreshGrant();
+  }
+  async function refreshGrant(manual=false) {
+    const setup=page==='pasteSetup';
+    if(!shown() || (!setup&&!$('grant')) || pending || saving) return;
+    const current=generation, ticket=++accessTicket;
+    clearTimeout(accessTimer);
+    const res=await call('pasteStatus');
+    if(ticket!==accessTicket || current!==generation || !shown() || pending || saving) return;
+    if(!res.ok) {
+      if(setup) $('accessError').textContent=res.error || '无法检测权限，请重试。';
+      return;
+    }
     state.trusted=res.trusted;
     statusUpdate();
-    $('grant').disabled=!!res.trusted;
-    $('grant').textContent=res.trusted?'已授权':'前往授权…';
-    $('prefGrantHint').textContent=grantHint();
+    if(!setup) {
+      $('grant').textContent=res.trusted?'已授权 · 检查':'检查授权…';
+      $('prefGrantHint').textContent=grantHint();
+      return;
+    }
+    if(manual || res.trusted) $('accessError').textContent='';
+    $('appLocation').textContent=res.appPath;
+    $('accessCheck').textContent='上次检测 '+new Date().toTimeString().slice(0,8);
+    $('accessTitle').textContent=res.trusted?'已获得发送粘贴按键的权限':res.accessibility?'辅助功能已开启，按键权限尚未生效':'尚未获得自动粘贴权限';
+    $('accessHint').textContent=res.trusted?'现在可以按回车或双击记录粘贴。':'目前只能复制，请按 ⌘V 手动粘贴。';
+    $('accessHeading').textContent=res.trusted?'使用与排查':'开启辅助功能';
+    $('accessSteps').hidden=false;
+    $('accessRetry').textContent=res.trusted?
+      '悬停或单击只预览。请切回输入框再唤起剪贴板。如仍无效，可保存编辑内容后重启 Trio。':
+      res.accessibility?'已检测到辅助功能授权。请保存编辑内容，重启 Trio 让按键权限生效。':
+      '移除列表中的旧 Trio，重新添加当前应用。若仍无效，请保存编辑内容后重启 Trio。';
+    $('accessRestart').classList.toggle('navPrimary',res.accessibility&&!res.trusted);
+    $('accessGrant').classList.toggle('navPrimary',!res.accessibility&&!res.trusted);
+    $('accessGrant').classList.toggle('prefButton',res.accessibility||res.trusted);
+    const key=state.hotkeys[2];
+    const shortcut=key.active?'按 '+key.label:'从菜单栏';
+    $('accessGuide').textContent=res.trusted?
+      '请先点回目标应用的输入框，再'+shortcut+'打开剪贴板并重新选择记录。Trio 不会补发之前的粘贴。':
+      '开启后会自动检测。确认已生效就可以直接使用，无需重启电脑。';
+    if(!document.hidden) accessTimer=setTimeout(()=>refreshGrant(),1500);
   }
   function typeRow(key) {
     const id=typeId(key), days=state[key] || 0;
@@ -314,7 +373,7 @@ window.Prefs = (() => {
       $(typeId(key)+'Days').disabled=locked || !state[key];
     }
     for(const id of ['setRecord','prefClearHistory']) $(id).disabled=locked;
-    $('grant').disabled=locked || state.trusted;
+    $('grant').disabled=locked;
   }
   function cancelPeriod() {
     if(!pending || saving) return;
@@ -362,7 +421,7 @@ window.Prefs = (() => {
     const guides=[
       '粘贴 JSON 后自动排版。输入 .key 或 [0] 筛选内容，按 ⌥C 压缩并复制。',
       '把两个版本分别贴到左右两栏，按 F7 跳到下一处差异。',
-      '单击预览，回车或双击粘贴。⌘C 只复制，⌘P 收藏。',
+      '悬停或单击预览，回车或双击粘贴。⌘C 只复制，⌘P 收藏。',
       '输入工具名或网页关键词，按回车打开。输入 nav 管理快速导航。'
     ];
     const guide=order.map(i=>{
@@ -388,6 +447,7 @@ window.Prefs = (() => {
   }
   async function open(name='settings') {
     cancel();
+    clearTimeout(accessTimer);
     const current=++generation;
     const res=await call('state');
     if(current!==generation) return;
@@ -397,12 +457,13 @@ window.Prefs = (() => {
       else notify(error);
       return;
     }
-    page=['about','clipboard','navigation'].includes(name)?name:'settings';
+    page=['about','clipboard','navigation','pasteSetup'].includes(name)?name:'settings';
     saving=false;
     pending=null;
     state=res;
     statusUpdate();
     if(page==='about') about();
+    else if(page==='pasteSetup') await pasteSetup();
     else if(page==='clipboard') clipboard();
     else if(page==='navigation') return navigation();
     else settings();
@@ -425,6 +486,10 @@ window.Prefs = (() => {
   });
   modal.addEventListener('close',()=>{ if(!modal.open) exit(); });
   window.addEventListener('blur',cancel);
-  window.addEventListener('focus',refreshGrant);
+  window.addEventListener('focus',()=>refreshGrant());
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) clearTimeout(accessTimer);
+    else if(page==='pasteSetup') refreshGrant();
+  });
   return {open,capture};
 })();

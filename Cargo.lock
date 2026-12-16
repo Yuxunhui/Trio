@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "trio"
-version = "0.6.1"
+version = "0.6.3"
 dependencies = [
  "rusqlite",
  "serde",

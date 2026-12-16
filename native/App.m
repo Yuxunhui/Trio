@@ -1,5 +1,6 @@
 #import "Clipboard.h"
 #import "Paste.h"
+#include <unistd.h>
 #import <WebKit/WebKit.h>
 #import <Carbon/Carbon.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -51,11 +52,13 @@ static NSDictionary *core(NSDictionary *req) {
 @property NSStatusItem *status;
 @property NSMenu *statusMenu;
 @property BOOL menuTracking;
+@property BOOL restarting;
 @property NSTimeInterval menuClosedAt;
 @property NSPasteboard *board;
 @property NSRunningApplication *target;
 @property NSString *html, *testDir, *pending, *clipError;
 @property NSString *testNavigationURL;
+@property BOOL testPostAccess, testAXAccess;
 
 @property NSUserDefaults *prefs;
 @property dispatch_queue_t historyQueue, engineQueue;
@@ -111,6 +114,49 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     if (self.window.visible) [self hidePanel:nil]; else [self show:@"home"];
 }
 
+- (NSDictionary *)requestRestart {
+    if (self.testDir.length) return @{@"ok":@YES, @"test":@YES, @"restarted":@NO};
+    if (self.restarting) return failure(@"正在处理重启请求");
+    self.restarting = YES;
+    BOOL dismiss = self.dismissOnBlur;
+    BOOL hidden = NSApp.hidden;
+    NSRunningApplication *previous = NSWorkspace.sharedWorkspace.frontmostApplication;
+    self.dismissOnBlur = NO;
+    [NSApp activateIgnoringOtherApps:YES];
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"重启 Trio？";
+    alert.informativeText = @"未保存的 JSON 和文本对比内容将丢失。已有的剪贴板历史和设置会保留。重启后将打开自动粘贴设置。";
+    [alert addButtonWithTitle:@"取消"];
+    [alert addButtonWithTitle:@"重启 Trio"];
+    alert.window.level = NSModalPanelWindowLevel;
+    BOOL confirmed = [alert runModal] == NSAlertSecondButtonReturn;
+    if (confirmed) {
+        NSBundle *bundle = NSBundle.mainBundle;
+        NSTask *helper = [NSTask new];
+        helper.executableURL = bundle.executableURL;
+        helper.arguments = @[@"--trio-relaunch-helper", @(getpid()).stringValue];
+        if ([bundle.bundleURL.pathExtension.lowercaseString isEqual:@"app"] &&
+            [helper launchAndReturnError:nil]) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
+            return @{@"ok":@YES, @"restarted":@YES};
+        }
+        NSAlert *error = [NSAlert new];
+        error.messageText = @"无法重启 Trio，当前窗口已保留";
+        error.informativeText = @"请确认应用仍在原位置，或保存编辑内容后手动退出并重新打开 Trio。";
+        [error runModal];
+    }
+    self.dismissOnBlur = dismiss;
+    self.restarting = NO;
+    if (hidden) [NSApp hide:nil];
+    else if (previous && ![previous isEqual:NSRunningApplication.currentApplication] && NSApp.active)
+        [previous activateWithOptions:0];
+    return confirmed ? failure(@"无法重启 Trio") : @{@"ok":@YES, @"restarted":@NO};
+}
+- (void)restartTrio:(id)sender {
+    // Let the status menu finish tracking before presenting the alert.
+    dispatch_async(dispatch_get_main_queue(), ^{ [self requestRestart]; });
+}
+
 - (void)toggleStatusMenu:(NSButton *)button {
     if (self.menuTracking) {
         [self.statusMenu cancelTracking];
@@ -138,6 +184,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     [appMenu addItem:NSMenuItem.separatorItem];
     [appMenu addItemWithTitle:@"隐藏 Trio" action:@selector(hide:) keyEquivalent:@"h"];
     [appMenu addItemWithTitle:@"关闭窗口" action:@selector(hidePanel:) keyEquivalent:@"w"].target = self;
+    [appMenu addItemWithTitle:@"重启 Trio…" action:@selector(restartTrio:) keyEquivalent:@""].target=self;
     [appMenu addItemWithTitle:@"退出 Trio" action:@selector(terminate:) keyEquivalent:@"q"];
     [main addItemWithTitle:@"Trio" action:nil keyEquivalent:@""].submenu = appMenu;
     NSMenu *edit = [[NSMenu alloc] initWithTitle:@"编辑"];
@@ -165,6 +212,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     [self updateMenu];
     [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"显示 / 隐藏" action:@selector(togglePanel:) keyEquivalent:@""].target=self;
+    [menu addItemWithTitle:@"重启 Trio…" action:@selector(restartTrio:) keyEquivalent:@""].target=self;
     [menu addItemWithTitle:@"退出 Trio" action:@selector(terminate:) keyEquivalent:@"q"];
     self.statusMenu=menu;
     if (self.testDir.length) return;
@@ -258,7 +306,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     BOOL staging = !self.window.visible || NSApp.hidden || self.window.alphaValue < 1;
     if (staging) self.window.alphaValue = 0;
     // The web view sizes the preferences overlay asynchronously.
-    if ([@[@"settings",@"about",@"clipboard",@"navigation"] containsObject:tab]) self.dismissOnBlur = NO;
+    if ([@[@"settings",@"about",@"clipboard",@"navigation",@"pasteSetup"] containsObject:tab]) self.dismissOnBlur = NO;
     else [self resizePanel:tab];
     if (!self.testDir.length) [NSApp activateIgnoringOtherApps:YES];
     [self.window makeKeyAndOrderFront:nil];
@@ -299,13 +347,24 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
         });
     });
 }
+// Check the permission used to send the key. AX alone is not a delivery receipt.
+- (BOOL)canPostPaste {
+    return self.testDir.length ? self.testPostAccess : CGPreflightPostEventAccess();
+}
+- (NSDictionary *)pasteStatus {
+    NSString *path = self.testDir.length ? @"/Applications/Trio.app" :
+        NSBundle.mainBundle.bundlePath.stringByAbbreviatingWithTildeInPath;
+    return @{@"ok":@YES, @"trusted":@([self canPostPaste]),
+             @"accessibility":@(self.testDir.length ? self.testAXAccess : AXIsProcessTrusted()),
+             @"appPath":path ?: @""};
+}
 - (NSDictionary *)state {
     return @{@"ok":@YES, @"recording":@(self.recording), @"disk":@(self.disk),
              @"textDays":self.policy[@"textDays"] ?: @0, @"imageDays":self.policy[@"imageDays"] ?: @0,
              @"fileDays":self.policy[@"fileDays"] ?: @0, @"fileRetention":self.policy[@"fileRetention"] ?: @1,
              @"textRetention":self.policy[@"textRetention"] ?: @30, @"imageRetention":self.policy[@"imageRetention"] ?: @30,
              @"hotkeys":[self.shortcuts.entries copy], @"recent":self.recent ?: @[],
-             @"pinned":@(self.pinned), @"floating":@(self.window.level==NSFloatingWindowLevel), @"trusted":@(!self.testDir.length && AXIsProcessTrusted()),
+             @"pinned":@(self.pinned), @"floating":@(self.window.level==NSFloatingWindowLevel), @"trusted":@([self canPostPaste]),
              @"error":self.clipError ?: @"", @"test":@(self.testDir.length != 0)};
 }
 - (void)poll {
@@ -369,7 +428,9 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     self.window.contentView = self.view;
     [self.view loadHTMLString:self.html baseURL:nil];
     // Login starts the menu and shortcuts without raising a window.
-    if (self.testDir.length || ![NSProcessInfo.processInfo.arguments containsObject:@"--background"])
+    if (!self.testDir.length && [NSProcessInfo.processInfo.arguments containsObject:@"--paste-setup"])
+        [self show:@"pasteSetup"];
+    else if (self.testDir.length || ![NSProcessInfo.processInfo.arguments containsObject:@"--background"])
         [self show:@"home"];
     [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *t) { [self purgeExpired]; }];
     [NSTimer scheduledTimerWithTimeInterval:0.4 repeats:YES block:^(NSTimer *t) { [self poll]; }];
@@ -428,7 +489,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
         return;
     }
     BOOL posted = NO;
-    if (action == PasteSend && AXIsProcessTrusted()) {
+    if (action == PasteSend && !self.testDir.length && [self canPostPaste]) {
         CGEventRef down = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,true);
         CGEventRef up = CGEventCreateKeyboardEvent(NULL,kVK_ANSI_V,false);
         if (down && up && self.board.changeCount == expected && target.active &&
@@ -469,7 +530,7 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
     });
     if (!paste) { reply(@{@"ok":@YES,@"result":@"copied"},nil); return; }
     // The isolated harness exercises the actual untrusted path, never real key events.
-    if (self.testDir.length || !AXIsProcessTrusted()) {
+    if (self.testDir.length || ![self canPostPaste]) {
         reply(@{@"ok":@YES,@"result":@"permission"},nil);
         return;
     }
@@ -578,12 +639,22 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
         reply([self state],nil);
     }
     else if ([cmd isEqual:@"hide"]) { [self hidePanel:nil]; reply(ok,nil); }
+    else if ([cmd isEqual:@"restart"]) { reply([self requestRestart],nil); }
     else if ([cmd isEqual:@"quit"]) { reply(ok,nil); [NSApp terminate:nil]; }
+    else if ([cmd isEqual:@"pasteStatus"]) reply([self pasteStatus],nil);
+    else if ([cmd isEqual:@"revealApp"]) {
+        if (!self.testDir.length)
+            [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[NSBundle.mainBundle.bundleURL]];
+        reply(ok,nil);
+    }
     else if ([cmd isEqual:@"grant"]) {
-        if (!self.testDir.length) {
-            AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{(__bridge NSString *)kAXTrustedCheckOptionPrompt:@YES});
+        // Repeated permission prompts may be suppressed. Always provide a way back to Settings.
+        NSURL *settings = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+        if (!self.testDir.length && ![NSWorkspace.sharedWorkspace openURL:settings]) {
+            reply(failure(@"请手动打开「系统设置 → 隐私与安全性 → 辅助功能」。"),nil);
+            return;
         }
-        reply([self state],nil);
+        reply(ok,nil);
     } else if ([cmd isEqual:@"record"]) {
         BOOL enabled = [req[@"enabled"] boolValue];
         if (enabled && !self.disk) { reply(failure(self.clipError ?: @"本机数据库不可用"),nil);return; }
@@ -659,6 +730,10 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
                           representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
             reply(@{@"ok":@([png writeToFile:file atomically:YES])},nil);
         }];
+    } else if ([cmd isEqual:@"test.pasteAccess"]) {
+        self.testPostAccess=[req[@"post"] boolValue];
+        self.testAXAccess=[req[@"ax"] boolValue];
+        reply([self pasteStatus],nil);
     } else if ([cmd isEqual:@"test.lastNavigation"]) {
         reply(@{@"ok":@YES,@"url":self.testNavigationURL ?: @""},nil);
     } else if ([cmd isEqual:@"test.summon"]) {
@@ -771,6 +846,19 @@ static OSStatus handleHotKey(EventHandlerCallRef caller, EventRef event, void *c
 
 void trio_run(const char *html, const char *testDir) {
     @autoreleasepool {
+        // The short-lived helper never initializes AppKit, opens history or
+        // registers hotkeys. Launch the same bundle only after our parent exits.
+        NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
+        if (!testDir[0] && args.count == 3 && [args[1] isEqual:@"--trio-relaunch-helper"]) {
+            pid_t parent = args[2].intValue;
+            if (parent <= 1) return;
+            for (int i = 0; i < 600 && getppid() == parent; ++i) usleep(50000);
+            if (getppid() != parent) {
+                const char *bundle = NSBundle.mainBundle.bundleURL.fileSystemRepresentation;
+                execl("/usr/bin/open", "open", "-n", bundle, "--args", "--paste-setup", (char *)NULL);
+            }
+            return;
+        }
         NSApplication *app = NSApplication.sharedApplication;
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
         Trio *delegate = [Trio new];
