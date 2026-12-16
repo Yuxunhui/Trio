@@ -59,10 +59,11 @@ static void after(int ms, void (^step)(void)) {
         [self invokeShortcut:self.step%2?2:3];
         [self trace:@"shortcut"];
         int before=self.shown;
-        for(int i=0;i<60;i++) after(4*i,^{
+        // Sample past the native 350 ms watchdog even on a busy Mac.
+        for(int i=0;i<150;i++) after(4*i,^{
             if(self.shown==before) [self sample];
         });
-        after(270,^{[self runStep];});
+        after(700,^{[self runStep];});
     });
 }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message replyHandler:(Reply)reply {
