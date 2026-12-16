@@ -2,7 +2,7 @@
 
 **macOS 菜单栏里的 JSON 编辑器、文本对比和剪贴板历史。** 用 Rust 处理数据，AppKit 管理窗口和快捷键，WebKit 显示界面。三个工具都能离线使用。
 
-[下载 0.5.3 · Apple 芯片 · DMG 3.33 MiB](https://github.com/Yuxunhui/Trio/releases/download/v0.5.3/Trio-0.5.3-arm64.dmg) · [体积与速度实测](#体积与速度实测) · [快捷键](#日常使用) · [从源码构建](#源码和构建)
+[下载 0.5.3 · Apple 芯片 · DMG 3.33 MiB](https://github.com/Yuxunhui/Trio/blob/v0.5.3/dist/Trio-0.5.3-arm64.dmg?raw=true) · [校验文件](dist/Trio-0.5.3-arm64.dmg.sha256) · [体积与速度实测](#体积与速度实测) · [快捷键](#日常使用) · [从源码构建](#源码和构建)
 
 按 **Control + Option + 空格** 打开工具选框。输入 JSON、对比或剪贴板，或用方向键选择后按回车。按左上角的 × 返回选框。选框内按 Esc 隐藏。
 
